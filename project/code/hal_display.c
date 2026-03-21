@@ -1,0 +1,206 @@
+/* 简单的 tft180 封装实现，调用库中的 tft180 接口 */
+
+/*
+1.主界面：显示电压，当前状态
+2.参数调节界面：angle_pid_value，speed_pid_l_value，speed_pid_r_value，speed_pid_b_value
+3.imu输出数据,encoder输出数据
+4.保存当前参数至flash,清楚当前调节参数,imu660ra清楚z_angle积分累加
+
+按键相关:key1,key2切换模式,key3长按切换到下一界面,key4长按切换到上一界面
+*/
+
+#include "hal_display.h"
+
+/**
+ *
+ * @brief 初始化tft180,SPI驱动,竖屏模式,6X8字体,白底黑字,完成后清屏
+ *
+ * @note 该函数无参数，也无返回值。
+ */
+void hal_display_init(void)
+{
+    tft180_set_dir(TFT180_CROSSWISE);
+    tft180_init();
+    tft180_set_font(TFT180_6X8_FONT);
+    tft180_set_color(RGB565_BLACK, RGB565_WHITE);
+    ips200_clear();
+}
+
+void hal_display_home_screen(void)
+{
+    char text[30] = {0};
+    sprintf(text, "HOME_SCREEN"); // 显示电池电压
+    tft180_show_string(0, 0, text);
+    sprintf(text, "Battery: %.2fV", g_sys_status.battery_voltag); // 显示电池电压
+    tft180_show_string(0, 20, text);
+    sprintf(text, "system_state: %d", g_sys_status.state); // 显示电池电压
+    tft180_show_string(0, 40, text);
+    sprintf(text, "can_Receive: %d", motion_state.can_receive);
+    tft180_show_string(0, 60, text);
+    sprintf(text, "while_time: %f", (g_sys_status.tick - g_sys_status.last_tick) * 1.000 / (1000 * 1000));
+    tft180_show_string(0, 80, text);
+}
+
+void hal_display_params(void)
+{
+    static uint32 params_num = 0; // 用于控制参数调节
+    char text[30] = {0};
+    sprintf(text, "PARAMS_SCREEN"); // 显示电池电压
+    tft180_show_string(0, 0, text);
+    sprintf(text, "ang:p%.2f i%.2f d%.2f", angle_pid_value.kp, angle_pid_value.ki, angle_pid_value.kd);
+    tft180_show_string(0, 20, text);
+    sprintf(text, "lsd:p%.2f i%.2f d%.2f", speed_pid_l_value.kp, speed_pid_l_value.ki, speed_pid_l_value.kd);
+    tft180_show_string(0, 40, text);
+    sprintf(text, "rsd:p%.2f i%.2f d%.2f", speed_pid_r_value.kp, speed_pid_r_value.ki, speed_pid_r_value.kd);
+    tft180_show_string(0, 60, text);
+    sprintf(text, "bsd:p%.2f i%.2f d%.2f", speed_pid_b_value.kp, speed_pid_b_value.ki, speed_pid_b_value.kd);
+    tft180_show_string(0, 80, text);
+    sprintf(text, "max_speed:%.2f", motion_state.max_speed);
+    tft180_show_string(0, 100, text);
+    sprintf(text, "params_num:%d", params_num);
+    tft180_show_string(20, 110, text);
+    if (key_get_state(KEY_3) == KEY_SHORT_PRESS)
+        params_num = (params_num + 1) % 13;
+    if (key_get_state(KEY_1) == KEY_SHORT_PRESS)
+    {
+        switch (params_num)
+        {
+        case 0:
+            angle_pid_value.kp += 0.02;
+            angle_pid.kp = angle_pid_value.kp;
+            break;
+        case 1:
+            angle_pid_value.ki += 0.02;
+            angle_pid.ki = angle_pid_value.ki;
+
+            break;
+        case 2:
+            angle_pid_value.kd += 0.02;
+            angle_pid.kd = angle_pid_value.kd;
+
+            break;
+        case 3:
+            speed_pid_l_value.kp += 0.02;
+            speed_pid_l.kp = speed_pid_l_value.kp;
+
+            break;
+        case 4:
+            speed_pid_l_value.ki += 0.02;
+            speed_pid_l.ki = speed_pid_l_value.ki;
+
+            break;
+        case 5:
+            speed_pid_l_value.kd += 0.02;
+            speed_pid_l.kd = speed_pid_l_value.kd;
+
+            break;
+        case 6:
+            speed_pid_r_value.kp += 0.02;
+            speed_pid_r.kp = speed_pid_r_value.kp;
+
+            break;
+        case 7:
+            speed_pid_r_value.ki += 0.02;
+            speed_pid_r.ki = speed_pid_r_value.ki;
+
+            break;
+        case 8:
+            speed_pid_r_value.kd += 0.02;
+            speed_pid_r.kd = speed_pid_r_value.kd;
+
+            break;
+        case 9:
+            speed_pid_b_value.kp += 0.02;
+            speed_pid_b.kp = speed_pid_b_value.kp;
+
+            break;
+        case 10:
+            speed_pid_b_value.ki += 0.02;
+            speed_pid_b.ki = speed_pid_b_value.ki;
+
+            break;
+        case 11:
+            speed_pid_b_value.kd += 0.02;
+            speed_pid_b.kd = speed_pid_b_value.kd;
+
+            break;
+        case 12:
+            motion_state.max_speed += 20;
+            break;
+        }
+    }
+    if (key_get_state(KEY_2) == KEY_SHORT_PRESS)
+    {
+        switch (params_num)
+        {
+        case 0:
+            angle_pid_value.kp -= 0.02;
+            angle_pid.kp = angle_pid_value.kp;
+            break;
+        case 1:
+            angle_pid_value.ki -= 0.02;
+            angle_pid.ki = angle_pid_value.ki;
+            break;
+        case 2:
+            angle_pid_value.kd -= 0.02;
+            angle_pid.kd = angle_pid_value.kd;
+            break;
+        case 3:
+            speed_pid_l_value.kp -= 0.02;
+            speed_pid_l.kp = speed_pid_l_value.kp;
+            break;
+        case 4:
+            speed_pid_l_value.ki -= 0.02;
+            speed_pid_l.ki = speed_pid_l_value.ki;
+            break;
+        case 5:
+            speed_pid_l_value.kd -= 0.02;
+            speed_pid_l.kd = speed_pid_l_value.kd;
+            break;
+        case 6:
+            speed_pid_r_value.kp -= 0.02;
+            speed_pid_r.kp = speed_pid_r_value.kp;
+            break;
+        case 7:
+            speed_pid_r_value.ki -= 0.02;
+            speed_pid_r.ki = speed_pid_r_value.ki;
+            break;
+        case 8:
+            speed_pid_r_value.kd -= 0.02;
+            speed_pid_r.kd = speed_pid_r_value.kd;
+            break;
+        case 9:
+            speed_pid_b_value.kp -= 0.02;
+            speed_pid_b.kp = speed_pid_b_value.kp;
+            break;
+        case 10:
+            speed_pid_b_value.ki -= 0.02;
+            speed_pid_b.ki = speed_pid_b_value.ki;
+            break;
+        case 11:
+            speed_pid_b_value.kd -= 0.02;
+            speed_pid_b.kd = speed_pid_b_value.kd;
+            break;
+        case 12:
+            motion_state.max_speed -= 20;
+            break;
+        }
+    }
+}
+
+void hal_display_sensor(void)
+{
+    char text[30] = {0};
+    sprintf(text, "SENSOR_SCREEN"); // 显示电池电压
+    tft180_show_string(0, 0, text);
+    sprintf(text, "z_angle:%.2f", motion_state.current_angle);
+    tft180_show_string(0, 20, text);
+    sprintf(text, "l_spd:%.2f", motion_state.wheel_spd_l);
+    tft180_show_string(0, 40, text);
+    sprintf(text, "r_spd:%.2f", motion_state.wheel_spd_r);
+    tft180_show_string(0, 60, text);
+    sprintf(text, "b_spd:%.2f", motion_state.wheel_spd_b);
+    tft180_show_string(0, 80, text);
+}
+
+//  其余功能见zf_device_tft180中显示函数

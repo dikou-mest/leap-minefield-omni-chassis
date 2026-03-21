@@ -1,0 +1,15 @@
+// filepath: middle_pid.h
+// 中层 PID 速度控制器 - 闭环速度反馈控制
+
+#ifndef __MW_KINEMATICS_H__
+#define __MW_KINEMATICS_H__
+
+#include "common_typedef.h"
+
+#define M_PI PI
+
+void kinematics_inverse_triangle_optimized(double vx, double vy, double omega, double L, double r, double wheel_velocity[3]);
+
+void kinematics_inverse_complete(double vx, double vy, double omega, double L, double r, double wheel_speeds[3], double max_speed);
+
+#endif // __MW_KINEMATICS_H__

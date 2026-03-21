@@ -1,0 +1,50 @@
+#ifndef __APP_SYSTEM_H__
+#define __APP_SYSTEM_H__
+
+#include "common_typedef.h"
+#include "hal_adc.h"
+#include "hal_ble.h"
+#include "hal_can.h"
+#include "hal_display.h"
+#include "hal_encoder.h"
+#include "hal_gpio.h"
+#include "hal_motor.h"
+#include "hal_flash.h"
+#include "mw_attitude.h"
+#include "mw_interrupt.h"
+#include "mw_kinematics.h"
+#include "mw_motion.h"
+#include "mw_pid.h"
+
+// 全局系统状态变量
+extern system_status_t g_sys_status;
+extern motion_state_t motion_state;
+extern pid_controller_t overall_pid; // 底盘pid
+extern pid_controller_t angle_pid;   // 角度环
+extern pid_controller_t omega_pid;   // 角度环
+
+extern pid_controller_t speed_pid_l; // 左轮轮速环
+extern pid_controller_t speed_pid_r; // 左轮轮速环
+extern pid_controller_t speed_pid_b; // 左轮轮速环
+
+extern kalman_gyro_t kalman_z; // 卡尔曼滤波参数
+
+// pid参数
+extern pid_value_t overall_pid_value;
+extern pid_value_t angle_pid_value;
+extern pid_value_t speed_pid_l_value;
+extern pid_value_t speed_pid_r_value;
+extern pid_value_t speed_pid_b_value;
+// 系统初始化
+void system_init(void);
+
+// 系统状态机更新(main内部的while循环中调用)
+void system_update(void);
+
+// 系统运行状态转换
+void system_set_state(sys_state_t new_state);
+
+// 系统获取当前状态
+sys_state_t system_get_state(void);
+
+#endif
