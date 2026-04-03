@@ -87,9 +87,9 @@ void hal_motor_set_duty_right(int32 duty)
     {
         duty = 10000;
         if (flag)
-            motion_state.motor_duty_b = -10000;
+            motion_state.motor_duty_r = -10000;
         else
-            motion_state.motor_duty_b = 10000;
+            motion_state.motor_duty_r = 10000;
     }
     _set_pwm_signed(MOTOR_R_PWM_CH, duty);
 }

@@ -16,18 +16,18 @@ static uint16_t can_rx_tail = 0;    // ¶ÁÖ¸Õë
 static uint32_t can_error_flag = 0; // ´íÎó±êÖ¾
 
 void can0_ch1_isr(void);                    // CAN0 ½ÓÊÕÖÐ¶Ï·þÎñº¯ÊýÉùÃ÷
-void (*can_isr_func[1])() = {can0_ch1_isr}; // ¶¨Òåº¯ÊýÖ¸Õë£¬ÓÃÓÚ×¢²á½ÓÊÕ»Øµ÷
+void (*can_isr_func[1])() = { can0_ch1_isr }; // ¶¨Òåº¯ÊýÖ¸Õë£¬ÓÃÓÚ×¢²á½ÓÊÕ»Øµ÷
 
 // ================ CAN ¹Ì¶¨¹ýÂËÆ÷ (ÏîÄ¿ÓÃµ½µÄÁ½¸ö ID) =================
 // ÓÃÓÚ¹ýÂËÆäÓàÏûÏ¢£¬Ö»½ÓÊÕÓë×Ô¼ºidÆ¥ÅäµÄÏûÏ¢£¬´æÈëRx »º³åÇø 0£¬¼õÉÙ CPU ¸ºµ£
 static const cy_stc_id_filter_t hal_can_std_filters[] =
-    {
-        CANFD_CONFIG_STD_ID_FILTER_CLASSIC_RXBUFF(CAN_MSG_ID_MOTION_CMD, 0),
-        CANFD_CONFIG_STD_ID_FILTER_CLASSIC_RXBUFF(CAN_MSG_ID_CALLBACK_CMD, 0),
+{
+    CANFD_CONFIG_STD_ID_FILTER_CLASSIC_RXBUFF(CAN_MSG_ID_MOTION_CMD, 0),
+    CANFD_CONFIG_STD_ID_FILTER_CLASSIC_RXBUFF(CAN_MSG_ID_CALLBACK_CMD, 0),
 };
 
 // Ç°ÏòÉùÃ÷: Çý¶¯»Øµ÷
-static void hal_canfd_rx_callback(bool bRxFifoMsg, uint8_t u8MsgBufOrRxFifoNum, cy_stc_canfd_msg_t *pstcCanFDmsg);
+static void hal_canfd_rx_callback(bool bRxFifoMsg, uint8_t u8MsgBufOrRxFifoNum, cy_stc_canfd_msg_t* pstcCanFDmsg);
 
 // ÁÙÊ±²âÊÔº¯Êý
 void debug_printf(void)
@@ -35,45 +35,45 @@ void debug_printf(void)
     // debug
     printf("\n=== Final Config Check ===\n");
     printf("CCCR =0x%08lx (INIT=%lu, CCE=%lu)\n",
-           CAN_PORT->M_TTCAN.unCCCR.u32Register,
-           CAN_PORT->M_TTCAN.unCCCR.stcField.u1INIT,
-           CAN_PORT->M_TTCAN.unCCCR.stcField.u1CCE);
+        CAN_PORT->M_TTCAN.unCCCR.u32Register,
+        CAN_PORT->M_TTCAN.unCCCR.stcField.u1INIT,
+        CAN_PORT->M_TTCAN.unCCCR.stcField.u1CCE);
     printf("NBTP =0x%08lx (Prescaler=%lu, TSEG1=%lu, TSEG2=%lu)\n",
-           CAN_PORT->M_TTCAN.unNBTP.u32Register,
-           ((CAN_PORT->M_TTCAN.unNBTP.u32Register >> 16) & 0x7F),
-           ((CAN_PORT->M_TTCAN.unNBTP.u32Register >> 8) & 0xFF),
-           (CAN_PORT->M_TTCAN.unNBTP.u32Register & 0x7F));
+        CAN_PORT->M_TTCAN.unNBTP.u32Register,
+        ((CAN_PORT->M_TTCAN.unNBTP.u32Register >> 16) & 0x7F),
+        ((CAN_PORT->M_TTCAN.unNBTP.u32Register >> 8) & 0xFF),
+        (CAN_PORT->M_TTCAN.unNBTP.u32Register & 0x7F));
     printf("TXBC =0x%08lx (NDTB=%lu, TBSA=0x%lX)\n",
-           CAN_PORT->M_TTCAN.unTXBC.u32Register,
-           (CAN_PORT->M_TTCAN.unTXBC.u32Register >> 16) & 0x3F,
-           (CAN_PORT->M_TTCAN.unTXBC.u32Register >> 2) & 0x3FFF);
+        CAN_PORT->M_TTCAN.unTXBC.u32Register,
+        (CAN_PORT->M_TTCAN.unTXBC.u32Register >> 16) & 0x3F,
+        (CAN_PORT->M_TTCAN.unTXBC.u32Register >> 2) & 0x3FFF);
     printf("TXESC=0x%08lx (TBDS=%lu -> %u bytes)\n",
-           CAN_PORT->M_TTCAN.unTXESC.u32Register,
-           (CAN_PORT->M_TTCAN.unTXESC.u32Register >> 16) & 0x07,
-           (1 << (((CAN_PORT->M_TTCAN.unTXESC.u32Register >> 16) & 0x07) + 3)));
+        CAN_PORT->M_TTCAN.unTXESC.u32Register,
+        (CAN_PORT->M_TTCAN.unTXESC.u32Register >> 16) & 0x07,
+        (1 << (((CAN_PORT->M_TTCAN.unTXESC.u32Register >> 16) & 0x07) + 3)));
     printf("RXBC =0x%08lx (RBSA=0x%lX)\n",
-           CAN_PORT->M_TTCAN.unRXBC.u32Register,
-           (CAN_PORT->M_TTCAN.unRXBC.u32Register >> 2) & 0x3FFF);
+        CAN_PORT->M_TTCAN.unRXBC.u32Register,
+        (CAN_PORT->M_TTCAN.unRXBC.u32Register >> 2) & 0x3FFF);
     printf("RXESC=0x%08lx (RBDS=%lu -> %u bytes)\n",
-           CAN_PORT->M_TTCAN.unRXESC.u32Register,
-           CAN_PORT->M_TTCAN.unRXESC.u32Register & 0x07,
-           (1 << ((CAN_PORT->M_TTCAN.unRXESC.u32Register & 0x07) + 3)));
+        CAN_PORT->M_TTCAN.unRXESC.u32Register,
+        CAN_PORT->M_TTCAN.unRXESC.u32Register & 0x07,
+        (1 << ((CAN_PORT->M_TTCAN.unRXESC.u32Register & 0x07) + 3)));
     printf("RXF0C=0x%08lx (F0S=%lu, F0SA=0x%lX) - FIFO0 %s\n",
-           CAN_PORT->M_TTCAN.unRXF0C.u32Register,
-           (CAN_PORT->M_TTCAN.unRXF0C.u32Register >> 16) & 0x7F,
-           (CAN_PORT->M_TTCAN.unRXF0C.u32Register >> 2) & 0x3FFF,
-           ((CAN_PORT->M_TTCAN.unRXF0C.u32Register >> 16) & 0x7F) == 0 ? "DISABLED" : "ENABLED");
+        CAN_PORT->M_TTCAN.unRXF0C.u32Register,
+        (CAN_PORT->M_TTCAN.unRXF0C.u32Register >> 16) & 0x7F,
+        (CAN_PORT->M_TTCAN.unRXF0C.u32Register >> 2) & 0x3FFF,
+        ((CAN_PORT->M_TTCAN.unRXF0C.u32Register >> 16) & 0x7F) == 0 ? "DISABLED" : "ENABLED");
     printf("SIDFC=0x%08lx (LSS=%lu, FLSSA=0x%lX)\n",
-           CAN_PORT->M_TTCAN.unSIDFC.u32Register,
-           (CAN_PORT->M_TTCAN.unSIDFC.u32Register >> 16) & 0xFF,
-           (CAN_PORT->M_TTCAN.unSIDFC.u32Register >> 2) & 0x3FFF);
+        CAN_PORT->M_TTCAN.unSIDFC.u32Register,
+        (CAN_PORT->M_TTCAN.unSIDFC.u32Register >> 16) & 0xFF,
+        (CAN_PORT->M_TTCAN.unSIDFC.u32Register >> 2) & 0x3FFF);
     printf("GFC  =0x%08lx (ANFS=%lu, ANFE=%lu)\n",
-           CAN_PORT->M_TTCAN.unGFC.u32Register,
-           CAN_PORT->M_TTCAN.unGFC.u32Register & 0x03,
-           (CAN_PORT->M_TTCAN.unGFC.u32Register >> 2) & 0x03);
+        CAN_PORT->M_TTCAN.unGFC.u32Register,
+        CAN_PORT->M_TTCAN.unGFC.u32Register & 0x03,
+        (CAN_PORT->M_TTCAN.unGFC.u32Register >> 2) & 0x03);
     printf("IE   =0x%08lx (DRXE=%lu)\n",
-           CAN_PORT->M_TTCAN.unIE.u32Register,
-           CAN_PORT->M_TTCAN.unIE.u32Register & 0x80000000);
+        CAN_PORT->M_TTCAN.unIE.u32Register,
+        CAN_PORT->M_TTCAN.unIE.u32Register & 0x80000000);
     printf("=========================\n\n");
 
     // ÑéÖ¤ÅäÖÃ
@@ -82,8 +82,8 @@ void debug_printf(void)
     printf("NBTP=0x%08lx\n", CAN_PORT->M_TTCAN.unNBTP.u32Register);
     printf("TXBC=0x%08lx\n", CAN_PORT->M_TTCAN.unTXBC.u32Register);
     printf("TXESC=0x%08lx (TBDS=%lu)\n",
-           CAN_PORT->M_TTCAN.unTXESC.u32Register,
-           (CAN_PORT->M_TTCAN.unTXESC.u32Register >> 16) & 0x07);
+        CAN_PORT->M_TTCAN.unTXESC.u32Register,
+        (CAN_PORT->M_TTCAN.unTXESC.u32Register >> 16) & 0x07);
     printf("RXESC=0x%08lx\n", CAN_PORT->M_TTCAN.unRXESC.u32Register);
     printf("=========================\n");
 }
@@ -104,30 +104,30 @@ int32_t hal_can_init(void)
 {
     // ====================== CAN GPIOÒý½Å Ê¹ÄÜ ======================
     cy_stc_gpio_pin_config_t CAN_TX_PIN_CONFIG =
-        {
-            .outVal = 1,
-            .driveMode = CY_GPIO_DM_STRONG_IN_OFF,
-            .hsiom = CAN_TX_HSIOM,
-            .intEdge = CY_GPIO_INTR_DISABLE,
-            .vtrip = CY_GPIO_VTRIP_CMOS,
-            .slewRate = CY_GPIO_SLEW_FAST,
-            .driveSel = CY_GPIO_DRIVE_FULL,
-            .vregEn = 0,
-            .ibufMode = 0,
-        };
+    {
+        .outVal = 1,
+        .driveMode = CY_GPIO_DM_STRONG_IN_OFF,
+        .hsiom = CAN_TX_HSIOM,
+        .intEdge = CY_GPIO_INTR_DISABLE,
+        .vtrip = CY_GPIO_VTRIP_CMOS,
+        .slewRate = CY_GPIO_SLEW_FAST,
+        .driveSel = CY_GPIO_DRIVE_FULL,
+        .vregEn = 0,
+        .ibufMode = 0,
+    };
 
     cy_stc_gpio_pin_config_t CAN_RX_PIN_CONFIG =
-        {
-            .outVal = 0,
-            .driveMode = CY_GPIO_DM_HIGHZ,
-            .hsiom = CAN_RX_HSIOM,
-            .intEdge = CY_GPIO_INTR_DISABLE,
-            .vtrip = CY_GPIO_VTRIP_CMOS,
-            .slewRate = CY_GPIO_SLEW_FAST,
-            .driveSel = CY_GPIO_DRIVE_FULL,
-            .vregEn = 0,
-            .ibufMode = 1,
-        };
+    {
+        .outVal = 0,
+        .driveMode = CY_GPIO_DM_HIGHZ,
+        .hsiom = CAN_RX_HSIOM,
+        .intEdge = CY_GPIO_INTR_DISABLE,
+        .vtrip = CY_GPIO_VTRIP_CMOS,
+        .slewRate = CY_GPIO_SLEW_FAST,
+        .driveSel = CY_GPIO_DRIVE_FULL,
+        .vregEn = 0,
+        .ibufMode = 1,
+    };
 
     Cy_GPIO_Pin_Init(GPIO_PRT0, CAN_TX_PIN, &CAN_TX_PIN_CONFIG);
     Cy_GPIO_Pin_Init(GPIO_PRT0, CAN_RX_PIN, &CAN_RX_PIN_CONFIG);
@@ -213,7 +213,7 @@ int32_t hal_can_init(void)
 }
 
 // ================================ CAN ·¢ËÍ ================================
-int32_t hal_can_send(can_frame_t *frame)
+int32_t hal_can_send(can_frame_t* frame)
 {
     static uint8 buf = 0;
     cy_en_canfd_status_t status;
@@ -239,21 +239,21 @@ int32_t hal_can_send(can_frame_t *frame)
     txMsg.idConfig.extended = false;
     txMsg.idConfig.identifier = frame->id;
     txMsg.dataConfig.dataLengthCode = frame->dlc;
-    memcpy((uint8_t *)txMsg.dataConfig.data, frame->data, frame->dlc);
+    memcpy((uint8_t*)txMsg.dataConfig.data, frame->data, frame->dlc);
 
     // »ñÈ¡ÕýÈ·µÄ»º³åÇøµØÖ·
-    uint32_t *tx_buf = Cy_CANFD_CalcTxBufAdrs(CAN_PORT, buf);
+    uint32_t* tx_buf = Cy_CANFD_CalcTxBufAdrs(CAN_PORT, buf);
     if (CAN_DEBUG)
     {
         printf("Buffer address: 0x%08lX\n", (uint32_t)tx_buf); // µ±Ç°»º´æÇøµØÖ·Î»ÖÃ
-        printf("Before: Data0=0x%08lX, Data1=0x%08lX\n", ((uint32_t *)tx_buf)[2], ((uint32_t *)tx_buf)[3]);
+        printf("Before: Data0=0x%08lX, Data1=0x%08lX\n", ((uint32_t*)tx_buf)[2], ((uint32_t*)tx_buf)[3]);
     }
     // Ê¹ÓÃ SDK º¯ÊýÐ´Èë²¢·¢ËÍ
     status = Cy_CANFD_UpdateAndTransmitMsgBuffer(CAN_PORT, buf, &txMsg);
 
     // Á¢¼´¶ÁÈ¡ÑéÖ¤
     if (CAN_DEBUG)
-        printf("After: Data0=0x%08lX, Data1=0x%08lX\n", ((uint32_t *)tx_buf)[2], ((uint32_t *)tx_buf)[3]);
+        printf("After: Data0=0x%08lX, Data1=0x%08lX\n", ((uint32_t*)tx_buf)[2], ((uint32_t*)tx_buf)[3]);
     buf = (buf + 1) % 8; // txÎª8»º´æÇø(0-7)
     /*
     tx»º´æÇø¸ñÊ½:
@@ -279,13 +279,13 @@ int32_t hal_can_send(can_frame_t *frame)
     {
         if (CAN_DEBUG)
             printf("Buffer %d TX request FAILED! (status=%d, TXBRP bit=%lu)\n",
-                   buf, status, (txbrp_after >> 0) & 1UL); // stateÎª0ÔòÎª·¢ËÍ³É¹¦
+                buf, status, (txbrp_after >> 0) & 1UL); // stateÎª0ÔòÎª·¢ËÍ³É¹¦
         return -1;
     }
 }
 
 // ================================ CAN ½ÓÊÕÊý¾Ý ================================
-int32_t hal_can_receive(can_frame_t *frame)
+int32_t hal_can_receive(can_frame_t* frame)
 {
     if (frame == NULL)
     {
@@ -321,7 +321,7 @@ int32_t hal_can_receive(can_frame_t *frame)
  */
 uint8 hal_can_receive_motion_cmd(void)
 {
-    can_frame_t can_frame = {0};
+    can_frame_t can_frame = { 0 };
     uint8 ret = hal_can_receive(&can_frame);
     if (ret)
     {
@@ -373,7 +373,7 @@ void hal_can_clear_rx_buffer(void)
  * @note ´Ëº¯Êý¿ÉÄÜÔÚÖÐ¶ÏÉÏÏÂÎÄÖÐÖ´ÐÐ£¬Ó¦±ÜÃâÊ¹ÓÃ×èÈû²Ù×÷
  * @note »·ÐÎ»º³åÇø´óÐ¡Îª CAN_RX_BUFFER_SIZE£¬²ÉÓÃÏÈ½øÏÈ³ö²ßÂÔ
  */
-static void hal_canfd_rx_callback(bool bRxFifoMsg, uint8_t u8MsgBufOrRxFifoNum, cy_stc_canfd_msg_t *pstcCanFDmsg)
+static void hal_canfd_rx_callback(bool bRxFifoMsg, uint8_t u8MsgBufOrRxFifoNum, cy_stc_canfd_msg_t* pstcCanFDmsg)
 {
     if (pstcCanFDmsg == NULL)
         return;
@@ -384,7 +384,7 @@ static void hal_canfd_rx_callback(bool bRxFifoMsg, uint8_t u8MsgBufOrRxFifoNum, 
     if (frame.dlc > 8) // Êý¾Ý³¤¶ÈÏÞÖÆ8×Ö½Ú
         frame.dlc = 8;
 
-    memcpy(frame.data, (uint8_t *)pstcCanFDmsg->dataConfig.data, frame.dlc);
+    memcpy(frame.data, (uint8_t*)pstcCanFDmsg->dataConfig.data, frame.dlc);
     // printf("[RX] Buffer=%u, ID=0x%03X, DLC=%u\n", u8MsgBufOrRxFifoNum, frame.id, frame.dlc);
 
     // Êý¾ÝÎ»ÓÚframe.dataÖÐ£¬³¤¶ÈÎªframe.dlc
@@ -399,19 +399,28 @@ static void hal_canfd_rx_callback(bool bRxFifoMsg, uint8_t u8MsgBufOrRxFifoNum, 
         can_error_flag |= 0x01;
         can_rx_tail = (can_rx_tail + 1) % CAN_RX_BUFFER_SIZE;
     }
+    // canÍ¨ÐÅ,½«Öµ¸³¸ømotion_state.target_xµÈ
+    uint8 ret = hal_can_receive_motion_cmd(); // Ö±½Ó½«canÊý¾ÝµÄÔË¶¯Êý¾Ý¸³Öµµ½motion_stateÖÐ£¬ÊµÊ±Ë¢ÐÂ(¾ßÌåÊµÏÖ¼ûcan½ÓÊÕÖÐ¶Ï»Øµ÷º¯Êý)
+    if (ret)
+    {
+        if (DEBUG_FLAG)
+            printf("CAN Receive: %f ,%f\n", motion_state.target_x, motion_state.target_y);
+        g_sys_status.can_receive_last_tick = g_sys_status.tick;
+        motion_state.can_receive = 1;
+    }
 }
 
 uint32_t Check_CLK_HF2(void) // ²âÁ¿HFCLK2ÆµÂÊµÄº¯Êý£¬µ¥Î»Hz£¬can×ÜÏßÆµÂÊÒ»°ã¼´ÎªHFCLK2µÄÆµÂÊ
 {
     cy_stc_base_clk_freq_t freqInfo =
-        {
-            .clk_imo_freq = CY_CLK_IMO_FREQ_HZ,
-            .clk_ext_freq = CY_CLK_EXT_FREQ_HZ,
-            .clk_eco_freq = CY_CLK_ECO_FREQ_HZ,
-            .clk_ilo0_freq = CY_CLK_HVILO0_FREQ_HZ,
-            .clk_ilo1_freq = CY_CLK_HVILO1_FREQ_HZ,
-            .clk_wco_freq = CY_CLK_WCO_FREQ_HZ,
-        };
+    {
+        .clk_imo_freq = CY_CLK_IMO_FREQ_HZ,
+        .clk_ext_freq = CY_CLK_EXT_FREQ_HZ,
+        .clk_eco_freq = CY_CLK_ECO_FREQ_HZ,
+        .clk_ilo0_freq = CY_CLK_HVILO0_FREQ_HZ,
+        .clk_ilo1_freq = CY_CLK_HVILO1_FREQ_HZ,
+        .clk_wco_freq = CY_CLK_WCO_FREQ_HZ,
+    };
 
     // cy_en_sysclk_status_t retVal;
     // retVal = Cy_SysClk_InitGetFreqParams(&freqInfo);
@@ -436,7 +445,7 @@ uint32_t Check_CLK_HF2(void) // ²âÁ¿HFCLK2ÆµÂÊµÄº¯Êý£¬µ¥Î»Hz£¬can×ÜÏßÆµÂÊÒ»°ã¼´Î
  *         0 : Ã»ÓÐÐÂÊý¾Ý
  *         -1: ´íÎó
  */
-int32_t hal_can_poll_receive(can_frame_t *frame)
+int32_t hal_can_poll_receive(can_frame_t* frame)
 {
     uint32 ndat1;
     uint8 buffer_idx = 0;
@@ -472,7 +481,7 @@ int32_t hal_can_poll_receive(can_frame_t *frame)
         printf("[POLL] Data in Buffer %u (NDAT1=0x%08lX)\n", buffer_idx, ndat1);
 
     // ¼ÆËã Rx Buffer µØÖ·
-    uint32_t *rx_buf_addr = Cy_CANFD_CalcRxBufAdrs(CAN_PORT, buffer_idx);
+    uint32_t* rx_buf_addr = Cy_CANFD_CalcRxBufAdrs(CAN_PORT, buffer_idx);
 
     if (rx_buf_addr == NULL)
     {
@@ -484,7 +493,7 @@ int32_t hal_can_poll_receive(can_frame_t *frame)
         printf("[POLL] Rx Buffer Address: 0x%08lX\n", (uint32_t)rx_buf_addr);
 
     cy_stc_canfd_msg_t canfd_msg;
-    Cy_CANFD_ExtractMsgFromRXBuffer((cy_stc_canfd_rx_buffer_t *)rx_buf_addr, &canfd_msg);
+    Cy_CANFD_ExtractMsgFromRXBuffer((cy_stc_canfd_rx_buffer_t*)rx_buf_addr, &canfd_msg);
 
     // ×ª»»ÎªÎÒÃÇÐèÒªµÄ can_frame_t ¸ñÊ½
     frame->id = canfd_msg.idConfig.identifier;
@@ -497,7 +506,7 @@ int32_t hal_can_poll_receive(can_frame_t *frame)
     // ¸´ÖÆÊý¾Ý
     for (uint8 i = 0; i < frame->dlc; i++)
     {
-        frame->data[i] = ((uint8_t *)canfd_msg.dataConfig.data)[i];
+        frame->data[i] = ((uint8_t*)canfd_msg.dataConfig.data)[i];
     }
     if (CAN_DEBUG)
         printf("[?RX] ID=0x%03X, DLC=%u, Data:", frame->id, frame->dlc);

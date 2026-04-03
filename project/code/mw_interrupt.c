@@ -70,10 +70,10 @@ void PIT_CH0_Callback(void)
             motion_state.target_omega = angle_output; // 传入运动解算
             double wheel_speeds[3] = {0};
             // printf("%.2f,%.2f,%.2f\r\n", motion_state.target_vx, motion_state.target_vy, motion_state.target_omega);
-            printf("%.2f ,0.00\r\n", motion_state.current_angle);
-            char text[20] = {0};
-            sprintf(text, "%.2f ,0.00\r\n", motion_state.current_angle);
-            hal_ble_send_string(text);
+            // printf("%.2f ,0.00\r\n", motion_state.current_angle);
+            // char text[20] = {0};
+            // sprintf(text, "%.2f ,0.00\r\n", motion_state.current_angle);
+            // hal_ble_send_string(text);
             kinematics_inverse_complete(motion_state.target_vx, motion_state.target_vy, motion_state.target_omega, WHEEL_L, WHEEL_R, wheel_speeds, (double)motion_state.max_speed); // 轮速环无需死区(后轮相反方向为y轴，顺时针90°为x轴)
             motion_state.wheel_tar_l = wheel_speeds[0];
             motion_state.wheel_tar_r = wheel_speeds[1];
@@ -97,7 +97,7 @@ void PIT_CH0_Callback(void)
             printf("%.2f,%.2f ,%.2f ,%.2f\r\n", motion_state.target_x, motion_state.target_y, motion_state.target_vx, motion_state.target_vy);
             char text[64];
             printf("%.2f,%.2f ,%.2f ,%.2f\r\n", motion_state.target_x, motion_state.target_y, motion_state.target_vx, motion_state.target_vy);
-            hal_ble_send_string(text);
+            // hal_ble_send_string(text);
         }
         //==========================轮速环5ms进行一次计算==========================//
         //========================================================进行pid计算========================================================//

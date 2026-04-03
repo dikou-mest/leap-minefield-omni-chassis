@@ -5,50 +5,53 @@ system_status_t g_sys_status;
 // 用于记录溢出次数
 uint32_t tick_overflow_count = 0;
 // 运动状态全局数据
-motion_state_t motion_state = {0};
+motion_state_t motion_state = { 0 };
 // 卡尔曼滤波参数
-kalman_gyro_t kalman_z = {.last_angle = 0.02f};
+kalman_gyro_t kalman_z = { .last_angle = 0.02f };
 // 三个pid环变量定义
-pid_controller_t overall_pid = {0}; // 底盘pid
-pid_controller_t angle_pid = {0};   // 角度环
-pid_controller_t omega_pid = {0};   // 角度环
-pid_controller_t speed_pid_l = {0}; // 左轮轮速环
-pid_controller_t speed_pid_r = {0}; // 左轮轮速环
-pid_controller_t speed_pid_b = {0}; // 左轮轮速环
+pid_controller_t overall_pid = { 0 }; // 底盘pid
+pid_controller_t angle_pid = { 0 };   // 角度环
+pid_controller_t omega_pid = { 0 };   // 角度环
+pid_controller_t speed_pid_l = { 0 }; // 左轮轮速环
+pid_controller_t speed_pid_r = { 0 }; // 左轮轮速环
+pid_controller_t speed_pid_b = { 0 }; // 左轮轮速环
+
+// 按键状态
+key_state_enum key1_last_state = KEY_RELEASE, key1_state = KEY_RELEASE, key2_last_state = KEY_RELEASE, key2_state = KEY_RELEASE, key3_last_state = KEY_RELEASE, key3_state = KEY_RELEASE, key4_last_state = KEY_RELEASE, key4_state = KEY_RELEASE, key5_last_state = KEY_RELEASE, key5_state = KEY_RELEASE, key6_last_state = KEY_RELEASE, key6_state = KEY_RELEASE;
 
 // pid环变量定义
 // pid环变量定义,以下为位置式pid
 pid_value_t overall_pid_value = {
     .kp = 3.00,
     .ki = 0.00,
-    .kd = 0.00};
+    .kd = 0.00 };
 pid_value_t angle_pid_value = {
     .kp = -0.08,
     .ki = -0.00,
-    .kd = -0.00};
+    .kd = -0.00 };
 
 // 以下为增量式pid
 pid_value_t speed_pid_l_value = {
     .kp = 1.00,
     .ki = 1.00,
-    .kd = 0.00};
+    .kd = 0.00 };
 
 pid_value_t speed_pid_r_value = {
     .kp = 1.00,
     .ki = 1.00,
-    .kd = 0.00};
+    .kd = 0.00 };
 
 pid_value_t speed_pid_b_value = {
     .kp = 1.00,
     .ki = 1.00,
-    .kd = 0.00};
+    .kd = 0.00 };
 
 /**
  * @brief 系统初始化
  */
-/**
- * @brief 系统初始化
- */
+ /**
+  * @brief 系统初始化
+  */
 void system_init(void)
 {
     // ===== 定时器初始化 =====
@@ -87,6 +90,12 @@ void system_init(void)
     hal_flash_init();
     if (DEBUG_FLAG)
         printf("flash init OK!\r\n");
+
+    system_set_state(SYS_STATE_STOP);
+    hal_read_flag_from_flash();
+    if (g_sys_status.flash_read_flag)
+        hal_read_data_from_flash();
+
     uint8 ret = hal_can_init(); // 重新初始化 CAN，确保通信正常
     if (DEBUG_FLAG && ret == 0)
         printf("CAN init OK!\r\n");
@@ -147,7 +156,6 @@ void system_init(void)
     if (DISPLAY_FLAG)
         tft180_clear();
 
-    system_set_state(SYS_STATE_STOP);
 }
 
 /**
@@ -188,25 +196,43 @@ void system_update(void)
     if (g_sys_status.battery_voltag < BATTERY_VOLTAG_MIN)
         system_set_state(SYS_STATE_ERROR);
 
-    // can通信,将值赋给motion_state.target_x等
-    uint8 ret = hal_can_receive_motion_cmd(); // 直接将can数据的运动数据赋值到motion_state中，实时刷新(具体实现见can接收中断回调函数)
-    if (ret)
+    // // can通信,将值赋给motion_state.target_x等
+    // uint8 ret = hal_can_receive_motion_cmd(); // 直接将can数据的运动数据赋值到motion_state中，实时刷新(具体实现见can接收中断回调函数)
+    // if (ret)
+    // {
+    //     if (DEBUG_FLAG)
+    //         printf("CAN Receive: %f ,%f\n", motion_state.target_x, motion_state.target_y);
+    //     g_sys_status.can_receive_last_tick = g_sys_status.tick;
+    //     motion_state.can_receive = 1;
+    // }
+
+    // 蓝牙通信,将值赋给motion_state.target_x等(调试专用)
+    if (hal_ble_rx_interrupt_flag)
     {
-        if (DEBUG_FLAG)
-            printf("CAN Receive: %f ,%f\n", motion_state.target_x, motion_state.target_y);
-        g_sys_status.can_receive_last_tick = g_sys_status.tick;
-        motion_state.can_receive = 1;
+        hal_ble_rx_interrupt_flag = 0;
+        // hal_ble_rx_callback();
     }
+    // 蓝牙通信,将值赋给motion_state.target_x等(调试专用)
+    char text[64] = { 0 };
+    sprintf(text, "Received data from BLE: target_x = %.2f, target_y = %.2f\r\n", motion_state.target_x, motion_state.target_y);
+    hal_ble_send_string(text);
 
     // 按键检测(切换菜单相关按键)
-    static key_state_enum key1_last_state = KEY_RELEASE, key1_state = KEY_RELEASE, key2_last_state = KEY_RELEASE, key2_state = KEY_RELEASE, key3_last_state = KEY_RELEASE, key3_state = KEY_RELEASE;
-    key3_state = key_get_state(KEY_3);
-    if (key3_state == KEY_LONG_PRESS && key3_last_state != KEY_LONG_PRESS)
+    key2_state = key_get_state(KEY_2);
+    if (key2_state == KEY_LONG_PRESS && key2_last_state != KEY_LONG_PRESS)
     {
         g_sys_status.screen_mode = (g_sys_status.screen_mode + 1) % 3;
         tft180_clear();
     }
-    key3_last_state = key3_state;
+    key2_last_state = key2_state;
+
+    // spi屏幕显示
+    key6_state = key_get_state(KEY_6);
+    if (key6_state == KEY_LONG_PRESS && key6_last_state != KEY_LONG_PRESS)
+    {
+        g_sys_status.screen_show = !g_sys_status.screen_show;   // 调整spi屏幕
+    }
+    key6_last_state = key6_state;
 
     // 蜂鸣器(切换状态响1s，error状态持续响)
     if (BEE_FALG)
@@ -217,37 +243,37 @@ void system_update(void)
             hal_buzzer_set(0);
     }
 
-    // 超过1.5s未接收到can通信,减速处理
-    if (g_sys_status.tick - g_sys_status.can_receive_last_tick >= 1.5 * 1000 * 1000)
-    {
-        motion_state.can_receive = 0;
-        if (motion_state.target_y != 0 && motion_state.target_x != 0)
-        {
-            float k = motion_state.target_x / motion_state.target_y;
-            if (motion_state.target_x >= 0)
-                motion_state.target_x = 5 * k;
-            else
-                motion_state.target_x = -5 * k;
-            if (motion_state.target_y >= 0)
-                motion_state.target_y = 5;
-            else
-                motion_state.target_y = -5;
-        }
-        else if (motion_state.target_y != 0 && motion_state.target_x == 0)
-        {
-            if (motion_state.target_y >= 0)
-                motion_state.target_y = 5;
-            else
-                motion_state.target_y = -5;
-        }
-        else if (motion_state.target_x != 0 && motion_state.target_y == 0)
-        {
-            if (motion_state.target_x >= 0)
-                motion_state.target_x = 5;
-            else
-                motion_state.target_x = -5;
-        }
-    }
+    // // 超过1.5s未接收到can通信,减速处理
+    // if (g_sys_status.tick - g_sys_status.can_receive_last_tick >= 1.5 * 1000 * 1000)
+    // {
+    //     motion_state.can_receive = 0;
+    //     if (motion_state.target_y != 0 && motion_state.target_x != 0)
+    //     {
+    //         float k = motion_state.target_x / motion_state.target_y;
+    //         if (motion_state.target_x >= 0)
+    //             motion_state.target_x = 5 * k;
+    //         else
+    //             motion_state.target_x = -5 * k;
+    //         if (motion_state.target_y >= 0)
+    //             motion_state.target_y = 5;
+    //         else
+    //             motion_state.target_y = -5;
+    //     }
+    //     else if (motion_state.target_y != 0 && motion_state.target_x == 0)
+    //     {
+    //         if (motion_state.target_y >= 0)
+    //             motion_state.target_y = 5;
+    //         else
+    //             motion_state.target_y = -5;
+    //     }
+    //     else if (motion_state.target_x != 0 && motion_state.target_y == 0)
+    //     {
+    //         if (motion_state.target_x >= 0)
+    //             motion_state.target_x = 5;
+    //         else
+    //             motion_state.target_x = -5;
+    //     }
+    // }
 
     //==========================每次主循环所运行的代码==========================//
 
@@ -275,14 +301,14 @@ void system_update(void)
         for (uint8 i = 0; i < 3; i++)
             hal_led_set(i, 1);
         // ips200_show_string(10, 10, "System Running");
-        key2_state = key_get_state(KEY_2);
-        if (key2_state == KEY_LONG_PRESS && key2_last_state != KEY_LONG_PRESS)
+        key1_state = key_get_state(KEY_1);
+        if (key1_state == KEY_LONG_PRESS && key1_last_state != KEY_LONG_PRESS)
         {
             system_set_state(SYS_STATE_STOP);
             motion_state.target_x = 0;
             motion_state.target_y = 0;
         }
-        key2_last_state = key2_state;
+        key1_last_state = key1_state;
         motion_running = 1; // 允许定时器中断回调函数的执行
         break;
     }
@@ -306,17 +332,20 @@ void system_update(void)
     }
     //==========================状态更新==========================//
     //==========================菜单更新==========================//
-    switch (g_sys_status.screen_mode)
+    if (!g_sys_status.screen_show)
     {
-    case SCREEN_MODE_HOME:
-        hal_display_home_screen();
-        break;
-    case SCREEN_MODE_PARAMS:
-        hal_display_params();
-        break;
-    case SCREEN_MODE_DEBUG:
-        hal_display_sensor();
-        break;
+        switch (g_sys_status.screen_mode)
+        {
+        case SCREEN_MODE_HOME:
+            hal_display_home_screen();
+            break;
+        case SCREEN_MODE_PARAMS:
+            hal_display_params();
+            break;
+        case SCREEN_MODE_DEBUG:
+            hal_display_sensor();
+            break;
+        }
     }
 
     //==========================菜单更新==========================//
@@ -337,9 +366,10 @@ void system_set_state(sys_state_t new_state)
         printf("System state transition: %d -> %d\r\n", g_sys_status.state, new_state);
     if (DISPLAY_FLAG)
     {
-        char text[20] = {0};
+        char text[20] = { 0 };
         sprintf(text, "%d->%d", g_sys_status.state, new_state);
-        tft180_show_string(1, 0, text);
+        if (!g_sys_status.screen_show)
+            tft180_show_string(1, 0, text);
     }
     g_sys_status.buzzer_last_tick = g_sys_status.tick; // 记录状态改变时间
 

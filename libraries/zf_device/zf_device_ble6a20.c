@@ -32,18 +32,18 @@
  * 日期              作者               备注
  * 2024-07-02        pudding            first version
  ********************************************************************************************************************/
-/*********************************************************************************************************************
- * 接线定义：
- *                   ------------------------------------
- *                   模块管脚            单片机管脚
- *                   RX                  查看 zf_device_ble6a20.h 中 BLE6A20_RX_PIN  宏定义
- *                   TX                  查看 zf_device_ble6a20.h 中 BLE6A20_TX_PIN  宏定义
- *                   RTS                 查看 zf_device_ble6a20.h 中 BLE6A20_RTS_PIN 宏定义
- *                   VCC                 3.3V电源
- *                   GND                 电源地
- *                   其余引脚悬空
- *                   ------------------------------------
- *********************************************************************************************************************/
+ /*********************************************************************************************************************
+  * 接线定义：
+  *                   ------------------------------------
+  *                   模块管脚            单片机管脚
+  *                   RX                  查看 zf_device_ble6a20.h 中 BLE6A20_RX_PIN  宏定义
+  *                   TX                  查看 zf_device_ble6a20.h 中 BLE6A20_TX_PIN  宏定义
+  *                   RTS                 查看 zf_device_ble6a20.h 中 BLE6A20_RTS_PIN 宏定义
+  *                   VCC                 3.3V电源
+  *                   GND                 电源地
+  *                   其余引脚悬空
+  *                   ------------------------------------
+  *********************************************************************************************************************/
 
 #include "zf_common_clock.h"
 #include "zf_common_debug.h"
@@ -61,7 +61,7 @@ static uint8 ble6a20_buffer[BLE6A20_BUFFER_SIZE];
 static uint8 ble6a20_data = 0;
 #if (1 == BLE6A20_AUTO_BAUD_RATE)
 static volatile ble6a20_auto_baudrate_state_enum ble6a20_auto_baud_flag = BLE6A20_AUTO_BAUD_RATE_INIT;
-static volatile uint8 ble6a20_auto_baud_data[3] = {0x00, 0x01, 0x03};
+static volatile uint8 ble6a20_auto_baud_data[3] = { 0x00, 0x01, 0x03 };
 #endif
 
 //-------------------------------------------------------------------------------------------------------------------
@@ -95,7 +95,7 @@ uint32 ble6a20_send_byte(const uint8 data)
 // 使用示例     ble6a20_send_buffer(buff, 64);
 // 备注信息
 //-------------------------------------------------------------------------------------------------------------------
-uint32 ble6a20_send_buffer(const uint8 *buff, uint32 len)
+uint32 ble6a20_send_buffer(const uint8* buff, uint32 len)
 {
     zf_assert(NULL != buff);
     uint16 time_count = 0;
@@ -136,7 +136,7 @@ uint32 ble6a20_send_buffer(const uint8 *buff, uint32 len)
 // 使用示例     ble6a20_send_string("Believe in yourself.");
 // 备注信息
 //-------------------------------------------------------------------------------------------------------------------
-uint32 ble6a20_send_string(const char *str)
+uint32 ble6a20_send_string(const char* str)
 {
     zf_assert(NULL != str);
     uint16 time_count = 0;
@@ -147,14 +147,14 @@ uint32 ble6a20_send_string(const char *str)
         {
             if (128 <= len) // 数据分 128byte 每包发送
             {
-                uart_write_buffer(BLE6A20_INDEX, (const uint8 *)str, 128); // 发送数据
+                uart_write_buffer(BLE6A20_INDEX, (const uint8*)str, 128); // 发送数据
                 str += 128;                                                // 地址偏移
                 len -= 128;                                                // 数量
                 time_count = 0;
             }
             else // 不足 128byte 的数据一次性发送完毕
             {
-                uart_write_buffer(BLE6A20_INDEX, (const uint8 *)str, len); // 发送数据
+                uart_write_buffer(BLE6A20_INDEX, (const uint8*)str, len); // 发送数据
                 len = 0;
                 break;
             }
@@ -179,7 +179,7 @@ uint32 ble6a20_send_string(const char *str)
 // 使用示例     ble6a20_read_buffer(buff, 32);
 // 备注信息
 //-------------------------------------------------------------------------------------------------------------------
-uint32 ble6a20_read_buffer(uint8 *buff, uint32 len)
+uint32 ble6a20_read_buffer(uint8* buff, uint32 len)
 {
     zf_assert(NULL != buff);
     uint32 data_len = len;
@@ -202,13 +202,13 @@ void ble6a20_callback(void)
     {
         fifo_write_buffer(&ble6a20_fifo, &ble6a20_data, 1);
 
-        hal_ble_rx_interrupt_flag = 1;
+        hal_ble_rx_callback(); // 调用上层回调函数 处理接收到的数据
 #if BLE6A20_AUTO_BAUD_RATE // 开启自动波特率
         if (BLE6A20_AUTO_BAUD_RATE_START == ble6a20_auto_baud_flag && 3 == fifo_used(&ble6a20_fifo))
         {
             uint32 ble6a20_auto_baud_count = 3;
             ble6a20_auto_baud_flag = BLE6A20_AUTO_BAUD_RATE_GET_ACK;
-            fifo_read_buffer(&ble6a20_fifo, (uint8 *)ble6a20_auto_baud_data, (uint32 *)&ble6a20_auto_baud_count, FIFO_READ_AND_CLEAN);
+            fifo_read_buffer(&ble6a20_fifo, (uint8*)ble6a20_auto_baud_data, (uint32*)&ble6a20_auto_baud_count, FIFO_READ_AND_CLEAN);
         }
 #endif
     }

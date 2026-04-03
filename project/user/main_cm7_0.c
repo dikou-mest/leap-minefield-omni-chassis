@@ -35,34 +35,34 @@
 #include "debug.h"
 #include "app_system.h"
 
-// 打开新的工程或者工程移动了位置务必执行以下操作
-// 第一步 关闭上面所有打开的文件
-// 第二步 project->clean  等待下方进度条走完
+ // 打开新的工程或者工程移动了位置务必执行以下操作
+ // 第一步 关闭上面所有打开的文件
+ // 第二步 project->clean  等待下方进度条走完
 
-// 本例程是开源库空工程 可用作移植或者测试各类内外设
-// 本例程是开源库空工程 可用作移植或者测试各类内外设
-// 本例程是开源库空工程 可用作移植或者测试各类内外设
+ // 本例程是开源库空工程 可用作移植或者测试各类内外设
+ // 本例程是开源库空工程 可用作移植或者测试各类内外设
+ // 本例程是开源库空工程 可用作移植或者测试各类内外设
 
-// **************************** 代码区域 ****************************
+ // **************************** 代码区域 ****************************
 
 int main(void)
 {
     // 此处编写用户代码 例如外设初始化代码等
     clock_init(SYSTEM_CLOCK_250M); // 时钟配置及系统初始化<务必保留>
     debug_init();                  // 调试串口信息初始化<务必保留>
-    // system_init();
+    system_init();
     system_delay_ms(20); // 等待外设初始化完成
     // 此处编写用户代码 例如外设初始化代码等
     while (true)
     {
         // 此处编写需要循环执行的代码
-        // system_update(); // 系统状态机更新(main内部的while循环中调用)
+        system_update(); // 系统状态机更新(main内部的while循环中调用)
         // 此处编写需要循环执行的代码
         // 测试功能
         // cyt4bb7_test(L_TEST_RATE_PID); // 调试函数测试 传入测试类型枚举值,测试时主循环内需失能其他功能
         // cyt4bb7_test(R_TEST_RATE_PID);
         // cyt4bb7_test(B_TEST_RATE_PID);
-        cyt4bb7_test(TEST_MOTOR);
+        // cyt4bb7_test(TEST_KEY);
         // cyt4bb7_test(TEST_DISPLAY);
         // cyt4bb7_test(TEST_KALMAN_GYRO);
         // cyt4bb7_test(TEST_ANGLE_PID);
@@ -72,6 +72,8 @@ int main(void)
         // cyt4bb7_test(TEST_UART);
         // cyt4bb7_test(TEST_FLASH);
         // cyt4bb7_test(TEST_ENCODER);
+        // cyt4bb7_test(TEST_MOTOR);
+        // cyt4bb7_test(TEST_BLE);
         // 测试功能
     }
 }
