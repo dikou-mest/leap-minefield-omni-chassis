@@ -45,7 +45,7 @@ uint8 hal_write_data_to_flash(void)
     }
 
     // 存放进入flash的数据
-    uint32 write_data[13] = {
+    uint32 write_data[14] = {
         (uint32)(angle_pid_value.kp * 100 + PID_OFFSET),
         (uint32)(angle_pid_value.ki * 100 + PID_OFFSET),
         (uint32)(angle_pid_value.kd * 100 + PID_OFFSET),
@@ -58,8 +58,10 @@ uint8 hal_write_data_to_flash(void)
         (uint32)(speed_pid_b_value.kp * 100 + PID_OFFSET),
         (uint32)(speed_pid_b_value.ki * 100 + PID_OFFSET),
         (uint32)(speed_pid_b_value.kd * 100 + PID_OFFSET),
-        (uint32)motion_state.max_speed};
-    for (uint8 i = 0; i < 13; i++)
+        (uint32)motion_state.max_speed,
+        (uint32)g_sys_status.flash_read_flag
+    };
+    for (uint8 i = 0; i < 14; i++)
     {
         Cy_FlashWriteWork(FLASH_TEST_ADDR + (i * 4), &write_data[i], CY_FLASH_DRIVER_BLOCKING);
         while (!Cy_Is_SROM_API_Completed())
@@ -85,26 +87,42 @@ uint8 hal_write_data_to_flash(void)
  */
 void hal_read_data_from_flash(void)
 {
-    uint32_t *flash_ptr = (uint32_t *)FLASH_TEST_ADDR;
+    uint32_t* flash_ptr = (uint32_t*)FLASH_TEST_ADDR;
 
     // 使能 Work Flash 映射
     Cy_Flashc_SetWorkMap(CY_FLASH_MAPPING_A);
     __DSB(); // 确保映射完成
     __ISB(); // 指令同步
     // 清理缓存,读取数据
-    SCB_InvalidateDCache_by_Addr(flash_ptr, 13 * sizeof(uint32_t));
-
-    angle_pid_value.kp = (float)((flash_ptr[0] - PID_OFFSET) / 100.00);
-    angle_pid_value.ki = (float)((flash_ptr[1] - PID_OFFSET) / 100.00);
-    angle_pid_value.kd = (float)((flash_ptr[2] - PID_OFFSET) / 100.00);
-    speed_pid_l_value.kp = (float)((flash_ptr[3] - PID_OFFSET) / 100.00);
-    speed_pid_l_value.ki = (float)((flash_ptr[4] - PID_OFFSET) / 100.00);
-    speed_pid_l_value.kd = (float)((flash_ptr[5] - PID_OFFSET) / 100.00);
-    speed_pid_r_value.kp = (float)((flash_ptr[6] - PID_OFFSET) / 100.00);
-    speed_pid_r_value.ki = (float)((flash_ptr[7] - PID_OFFSET) / 100.00);
-    speed_pid_r_value.kd = (float)((flash_ptr[8] - PID_OFFSET) / 100.00);
-    speed_pid_b_value.kp = (float)((flash_ptr[9] - PID_OFFSET) / 100.00);
-    speed_pid_b_value.ki = (float)((flash_ptr[10] - PID_OFFSET) / 100.00);
-    speed_pid_b_value.kd = (float)((flash_ptr[11] - PID_OFFSET) / 100.00);
+    SCB_InvalidateDCache_by_Addr(flash_ptr, 14 * sizeof(uint32_t));
+    // for (int i = 0; i < 14; i++)
+    //     printf("%.2f ", ((flash_ptr[i]) * 1.00 / 100) - 5);
+    angle_pid_value.kp = (float)(((flash_ptr[0]) * 1.00 / 100) - 5);
+    angle_pid_value.ki = (float)((flash_ptr[1] * 1.00 / 100) - 5);
+    angle_pid_value.kd = (float)((flash_ptr[2] * 1.00 / 100) - 5);
+    speed_pid_l_value.kp = (float)((flash_ptr[3] * 1.00 / 100) - 5);
+    speed_pid_l_value.ki = (float)((flash_ptr[4] * 1.00 / 100) - 5);
+    speed_pid_l_value.kd = (float)((flash_ptr[5] * 1.00 / 100) - 5);
+    speed_pid_r_value.kp = (float)((flash_ptr[6] * 1.00 / 100) - 5);
+    speed_pid_r_value.ki = (float)((flash_ptr[7] * 1.00 / 100) - 5);
+    speed_pid_r_value.kd = (float)((flash_ptr[8] * 1.00 / 100) - 5);
+    speed_pid_b_value.kp = (float)((flash_ptr[9] * 1.00 / 100) - 5);
+    speed_pid_b_value.ki = (float)((flash_ptr[10] * 1.00 / 100) - 5);
+    speed_pid_b_value.kd = (float)((flash_ptr[11] * 1.00 / 100) - 5);
     motion_state.max_speed = (float)flash_ptr[12];
 };
+
+void hal_read_flag_from_flash(void)
+{
+    uint32_t* flash_ptr = (uint32_t*)FLASH_TEST_ADDR;
+
+    // 使能 Work Flash 映射
+    Cy_Flashc_SetWorkMap(CY_FLASH_MAPPING_A);
+    __DSB(); // 确保映射完成
+    __ISB(); // 指令同步
+    // 清理缓存,读取数据
+    SCB_InvalidateDCache_by_Addr(flash_ptr, 14 * sizeof(uint32_t));
+
+    g_sys_status.flash_read_flag = (uint32)flash_ptr[13];
+
+}

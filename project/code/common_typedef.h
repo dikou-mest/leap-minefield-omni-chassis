@@ -34,6 +34,10 @@ typedef struct
     uint32_t last_tick;             // 上一时刻系统时钟(用于处理system_getval()返回值中uint32的溢出问题)
     uint32_t buzzer_last_tick;      // 上一时刻的蜂鸣器时间(用于处理蜂鸣器响时间)
     uint32_t can_receive_last_tick; // 上一帧CAN接收时间,用于丢失can慢行处理
+
+    // 系统状态标志位
+    uint32_t flash_read_flag; // 是否从flash读取参数(0:不读,1:读)
+    uint8 screen_show;        // 是否显示spi屏幕(0:显示,1:不显示)
 } system_status_t;
 
 // ================================ 运动控制状态结构体 ================================

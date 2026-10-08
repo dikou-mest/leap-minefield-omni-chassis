@@ -11,7 +11,7 @@ static pid_controller_t pid_back;  // 后轮 PID
 static low_pass_filter_t filter_wheel_l, filter_wheel_r, filter_wheel_b;
 
 // 低通滤波函数
-static float low_pass_filter(low_pass_filter_t *filter, float current_value)
+static float low_pass_filter(low_pass_filter_t* filter, float current_value)
 {
     if (filter == NULL)
         return current_value;
@@ -55,9 +55,9 @@ void mw_motion_update_wheel_speed(void)
     // 实际需要根据编码器分辨率和轮子直径计算真实速度
     // 这里计算速度的单位是相对速度 (mm/s等效)
 
-    float speed_l = (float)(count_l * 2 * PI * WHEEL_R * 1000.0000 / (102 * 1 * PIT_TIMER));
-    float speed_r = (float)(count_r * 2 * PI * WHEEL_R * 1000.0000 / (102 * 1 * PIT_TIMER));
-    float speed_b = (float)(count_b * 2 * PI * WHEEL_R * 1000.0000 / (102 * 1 * PIT_TIMER));
+    float speed_l = (float)(count_l * 2 * PI * WHEEL_R * 1000.0000 / (46.8 * 10.57 * PIT_TIMER));
+    float speed_r = (float)(count_r * 2 * PI * WHEEL_R * 1000.0000 / (46.8 * 10.57 * PIT_TIMER));
+    float speed_b = (float)(count_b * 2 * PI * WHEEL_R * 1000.0000 / (46.8 * 10.57 * PIT_TIMER));
 
     // 应用低通滤波去除噪声
     motion_state.wheel_spd_l = low_pass_filter(&filter_wheel_l, speed_l);
@@ -89,5 +89,5 @@ void mw_motion_emergency_stop(void)
     pid_reset(&pid_right);
     pid_reset(&pid_back);
 
-    hal_ble_send_string("Emergency stop!\n");
+    // hal_ble_send_string("Emergency stop!\n");
 }

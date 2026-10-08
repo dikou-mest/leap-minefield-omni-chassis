@@ -35,6 +35,10 @@ extern pid_value_t angle_pid_value;
 extern pid_value_t speed_pid_l_value;
 extern pid_value_t speed_pid_r_value;
 extern pid_value_t speed_pid_b_value;
+
+// 按键状态变量定义
+extern key_state_enum key1_last_state, key1_state, key2_last_state, key2_state, key3_last_state, key3_state, key4_last_state, key4_state, key5_last_state, key5_state, key6_last_state, key6_state;
+
 // 系统初始化
 void system_init(void);
 

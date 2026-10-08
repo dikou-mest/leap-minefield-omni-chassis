@@ -28,7 +28,17 @@ void hal_display_init(void)
 
 void hal_display_home_screen(void)
 {
-    char text[30] = {0};
+    char text[30] = { 0 };
+    static uint8 write_flag = 0; // 用于控制是否写入flash
+    key3_state = key_get_state(KEY_3);
+    if (key3_state == KEY_LONG_PRESS && key3_last_state != KEY_LONG_PRESS)
+        g_sys_status.flash_read_flag = !g_sys_status.flash_read_flag; // 切换是否从flash读取参数
+    key4_state = key_get_state(KEY_4);
+    if (key4_state == KEY_LONG_PRESS && key4_last_state != KEY_LONG_PRESS)
+    {
+        hal_write_data_to_flash(); // 将参数写入flash
+        write_flag = 1;
+    }
     sprintf(text, "HOME_SCREEN"); // 显示电池电压
     tft180_show_string(0, 0, text);
     sprintf(text, "Battery: %.2fV", g_sys_status.battery_voltag); // 显示电池电压
@@ -39,29 +49,43 @@ void hal_display_home_screen(void)
     tft180_show_string(0, 60, text);
     sprintf(text, "while_time: %f", (g_sys_status.tick - g_sys_status.last_tick) * 1.000 / (1000 * 1000));
     tft180_show_string(0, 80, text);
+    sprintf(text, "load_flash: %d", g_sys_status.flash_read_flag);
+    tft180_show_string(0, 100, text);
+    sprintf(text, "write_flash: %d", write_flag);
+    tft180_show_string(0, 120, text);
+    key3_last_state = key3_state;
+    key4_last_state = key4_state;
 }
 
 void hal_display_params(void)
 {
     static uint32 params_num = 0; // 用于控制参数调节
-    char text[30] = {0};
+    char text[30] = { 0 };
     sprintf(text, "PARAMS_SCREEN"); // 显示电池电压
     tft180_show_string(0, 0, text);
     sprintf(text, "ang:p%.2f i%.2f d%.2f", angle_pid_value.kp, angle_pid_value.ki, angle_pid_value.kd);
+    // printf(text, "ang:p%.2f i%.2f d%.2f", angle_pid_value.kp, angle_pid_value.ki, angle_pid_value.kd);
     tft180_show_string(0, 20, text);
     sprintf(text, "lsd:p%.2f i%.2f d%.2f", speed_pid_l_value.kp, speed_pid_l_value.ki, speed_pid_l_value.kd);
+    // printf(text, "lsd:p%.2f i%.2f d%.2f", speed_pid_l_value.kp, speed_pid_l_value.ki, speed_pid_l_value.kd);
     tft180_show_string(0, 40, text);
     sprintf(text, "rsd:p%.2f i%.2f d%.2f", speed_pid_r_value.kp, speed_pid_r_value.ki, speed_pid_r_value.kd);
+    // printf(text, "rsd:p%.2f i%.2f d%.2f", speed_pid_r_value.kp, speed_pid_r_value.ki, speed_pid_r_value.kd);
     tft180_show_string(0, 60, text);
     sprintf(text, "bsd:p%.2f i%.2f d%.2f", speed_pid_b_value.kp, speed_pid_b_value.ki, speed_pid_b_value.kd);
+    // printf(text, "bsd:p%.2f i%.2f d%.2f", speed_pid_b_value.kp, speed_pid_b_value.ki, speed_pid_b_value.kd);
     tft180_show_string(0, 80, text);
     sprintf(text, "max_speed:%.2f", motion_state.max_speed);
+    // printf(text, "max_speed:%.2f", motion_state.max_speed);
     tft180_show_string(0, 100, text);
     sprintf(text, "params_num:%d", params_num);
-    tft180_show_string(20, 110, text);
-    if (key_get_state(KEY_3) == KEY_SHORT_PRESS)
+    // printf(text, "params_num:%d", params_num);
+    tft180_show_string(0, 120, text);
+    key3_state = key_get_state(KEY_3);
+    if (key3_state == KEY_SHORT_PRESS)
         params_num = (params_num + 1) % 13;
-    if (key_get_state(KEY_1) == KEY_SHORT_PRESS)
+
+    if (key3_state == KEY_LONG_PRESS && key3_last_state != KEY_LONG_PRESS)
     {
         switch (params_num)
         {
@@ -129,7 +153,8 @@ void hal_display_params(void)
             break;
         }
     }
-    if (key_get_state(KEY_2) == KEY_SHORT_PRESS)
+    key4_state = key_get_state(KEY_4);
+    if (key4_state == KEY_LONG_PRESS && key4_last_state != KEY_LONG_PRESS)
     {
         switch (params_num)
         {
@@ -186,11 +211,14 @@ void hal_display_params(void)
             break;
         }
     }
+    key3_last_state = key3_state;
+    key4_last_state = key4_state;
+
 }
 
 void hal_display_sensor(void)
 {
-    char text[30] = {0};
+    char text[30] = { 0 };
     sprintf(text, "SENSOR_SCREEN"); // 显示电池电压
     tft180_show_string(0, 0, text);
     sprintf(text, "z_angle:%.2f", motion_state.current_angle);

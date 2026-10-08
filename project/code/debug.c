@@ -103,7 +103,7 @@ void led_test(void)
 void key_test(void)
 {
     static uint8 init_flag = 0;
-    static uint8 key_state[4] = {0};
+    static uint8 key_state[6] = { 0 };
     if (!init_flag)
         hal_gpio_init(5);
     key_scanner();
@@ -111,8 +111,10 @@ void key_test(void)
     key_state[1] = key_get_state(KEY_2);
     key_state[2] = key_get_state(KEY_3);
     key_state[3] = key_get_state(KEY_4);
-    if (key_state[0] != KEY_RELEASE || key_state[1] != KEY_RELEASE || key_state[2] != KEY_RELEASE || key_state[3] != KEY_RELEASE)
-        printf("KEY1: %d, KEY2: %d, KEY3: %d, KEY4: %d\r\n", key_state[0], key_state[1], key_state[2], key_state[3]);
+    key_state[4] = key_get_state(KEY_5);
+    key_state[5] = key_get_state(KEY_6);
+    if (key_state[0] != KEY_RELEASE || key_state[1] != KEY_RELEASE || key_state[2] != KEY_RELEASE || key_state[3] != KEY_RELEASE || key_state[4] != KEY_RELEASE || key_state[5] != KEY_RELEASE)
+        printf("KEY1: %d, KEY2: %d, KEY3: %d, KEY4: %d, KEY5: %d, KEY6: %d\r\n", key_state[0], key_state[1], key_state[2], key_state[3], key_state[4], key_state[5]);
     init_flag = 1;
     system_delay_ms(10);
 }
@@ -145,15 +147,18 @@ void bluetooth_test(void)
     static uint8 init_flag = 0;
     if (!init_flag)
         hal_ble_init();
-    if (hal_ble_send_string("BLE TEST!"))
+    // if (hal_ble_send_string("BLE TEST!"))
         // printf("success\r\n")'
         // else
         // printf("false\r\n");
-        if (hal_ble_rx_interrupt_flag)
-        {
-            hal_ble_rx_interrupt_flag = 0;
-            hal_ble_rx_callback();
-        }
+    if (hal_ble_rx_interrupt_flag)
+    {
+        hal_ble_rx_interrupt_flag = 0;
+        // hal_ble_rx_callback();
+        char text[64] = { 0 };
+        sprintf(text, "Received data from BLE: target_x = %.2f, target_y = %.2f\r\n", motion_state.target_x, motion_state.target_y);
+        hal_ble_send_string(text);
+    }
     init_flag = 1;
     system_delay_ms(500);
 }
@@ -171,11 +176,11 @@ void encoder_test(void) // 用于测试后轮
     // printf("speed_b : %.2f\r\n", motion_state.wheel_spd_b);
 
     int encoder_l = hal_encoder_get_count_left();                                          // 获取编码器的脉冲数
-    omega = encoder_l * 360.0000 / (102 * 1 * PIT_TIMER);                              // 角速度 = 脉冲数 * 360 / (减速比 * 分辨率 * 分频数 * PIT_TIMER)(o/ms)
+    omega = encoder_l * 360.0000 / (46.8 * 10.57 * PIT_TIMER);                              // 角速度 = 脉冲数 * 360 / (减速比 * 分辨率 * 分频数 * PIT_TIMER)(o/ms)
     speed = (float)(encoder_l * 2 * PI * WHEEL_R * 1000 / (46.8 * 10.57 * 1 * PIT_TIMER)); // 线速度mm/s
     angle += omega * PIT_TIMER;
     printf("angle : %f ,omega: %f ,speed = %f\r\n", angle, omega, speed);
-    char test[64] = {0};
+    char test[64] = { 0 };
     sprintf(test, "speed = %f\r\n", speed);
     ble6a20_send_string(test);
     system_delay_ms(PIT_TIMER);
@@ -188,9 +193,9 @@ void motor_test(void)
     static int temp = -1000;
     if (!init_flag)
         hal_motor_init();
-    hal_motor_set_duty_left(2000);
-    hal_motor_set_duty_back(-2000);  // 后轮正转
-    hal_motor_set_duty_right(0); // 后轮正转
+    hal_motor_set_duty_left(10000);
+    // hal_motor_set_duty_back(7000);
+    // hal_motor_set_duty_right(7000);
     printf("duty : %d\r\n", temp);
     // temp -= 2000;
     // system_delay_ms(500);
@@ -306,7 +311,7 @@ void imu660_test(void)
 // 因此 Vx ,Vy传入前应该依照改约束条件进行处理
 void kinematics_test(void)
 {
-    double vx = 500, vy = 0, omega = 0, wheel_velocity[3] = {0};
+    double vx = 500, vy = 0, omega = 0, wheel_velocity[3] = { 0 };
     kinematics_inverse_complete(vx, vy, omega, WHEEL_L, WHEEL_R, wheel_velocity, motion_state.max_speed);
     for (uint8 i = 0; i < 3; i++)
     {
@@ -356,7 +361,7 @@ void angle_pid_test(void)
     // printf("%.2f,%.2f\r\n", motion_state.current_angle, angle_output);
 
     motion_state.target_omega = angle_output; // 传入运动解算
-    double wheel_speeds[3] = {0};
+    double wheel_speeds[3] = { 0 };
     kinematics_inverse_complete(500, 500, motion_state.target_omega, WHEEL_L, WHEEL_R, wheel_speeds, (double)motion_state.max_speed); // 轮速环无需死区(后轮相反方向为y轴，顺时针90°为x轴)
     motion_state.wheel_tar_l = wheel_speeds[0];
     motion_state.wheel_tar_r = wheel_speeds[1];
@@ -401,7 +406,7 @@ void overall_pid_test(void) // distance_x ,distacne_y转vx,vy,注意vx, motion_stat
     // 调节位置环pid使得vx,vy和陀螺仪pid输出的omega输入到解算时,vx,vy对底盘影响更大
     // 调节位置环pid使得输出的vx,vy在加减速时候不会max_abs_wheel_velocity >  motion_state.max_speed,使得pid可以作用于车的减速过程
 
-    double wheel_speeds[3] = {0};
+    double wheel_speeds[3] = { 0 };
     kinematics_inverse_complete(motion_state.target_vx, motion_state.target_vy, 0, WHEEL_L, WHEEL_R, wheel_speeds, (double)motion_state.max_speed); // 轮速环无需死区(后轮相反方向为y轴，顺时针90°为x轴)
     motion_state.wheel_tar_l = wheel_speeds[0];
     motion_state.wheel_tar_r = wheel_speeds[1];
@@ -430,7 +435,7 @@ void kalman_gyro_test(void)
 {
     // sensor_imu_t imu_value;
     static uint8 init_flag = 0;
-    static kalman_gyro_t kalman_z = {.last_angle = 0.02f};
+    static kalman_gyro_t kalman_z = { .last_angle = 0.02f };
 
     if (!init_flag)
     {
@@ -462,7 +467,7 @@ void kalman_gyro_test(void)
     float bias = kalman_gyro_get_bias(&kalman_z);
 
     printf(" %.2f,%.4f,%.2f\r\n",
-           filtered_angle, bias, imu660ra_gyro_transition(imu660ra_gyro_z));
+        filtered_angle, bias, imu660ra_gyro_transition(imu660ra_gyro_z));
 
     char text[64];
     sprintf(text, "%.2f,%.4f\r\n", filtered_angle, bias);

@@ -93,7 +93,7 @@
 
 // ============================= flash配置 =============================
 #define FLASH_TEST_ADDR (CY_WFLASH_LG_SBM_BASE + 0x1000) // Work Flash 起始地址 + 4KB
-#define PID_OFFSET 10000                                 // 设置PID的偏移量,确保写入flash时PID为正值
+#define PID_OFFSET 500                                 // 设置PID的偏移量,确保写入flash时PID为正值
 // ============================= 调试信息相关宏定义 =============================
 #define DEBUG_FLAG 0 // debug串口打印调试信息(115200波特率)
 

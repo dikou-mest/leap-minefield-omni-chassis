@@ -1,7 +1,7 @@
 <?xml version="1.0"?>
 <settings>
     <Jet>
-        <JetConnSerialNo>Horco CMSIS-DAP v2:031305621684</JetConnSerialNo>
+        <JetConnSerialNo>Horco CMSIS-DAP v1:031305621684</JetConnSerialNo>
         <JetConnFoundProbes>Horco CMSIS-DAP v1:031305621684:Horco CMSIS-DAP v2:031305621684:</JetConnFoundProbes>
         <PrevWtdReset>System</PrevWtdReset>
         <DisableInterrupts>0</DisableInterrupts>
@@ -44,8 +44,8 @@
     <SWOManager>
         <SamplingDivider>8192</SamplingDivider>
         <OverrideClock>0</OverrideClock>
-        <CpuClock>5927111301654192175</CpuClock>
-        <SwoClock>8239164412772092500</SwoClock>
+        <CpuClock>4995127642704335939</CpuClock>
+        <SwoClock>4847373230410779457</SwoClock>
         <DataLogMode>0</DataLogMode>
         <ItmPortsEnabled>63</ItmPortsEnabled>
         <ItmTermIOPorts>1</ItmTermIOPorts>

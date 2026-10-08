@@ -48,10 +48,12 @@
 #include "zf_device_key.h"
 
 // 按键为上拉，按下后电平为0
-#define KEY1_PIN P02_1 // 按键1
-#define KEY2_PIN P02_3 // 按键2
-#define KEY3_PIN P02_0 // 按键3
+#define KEY1_PIN P01_1 // 按键1
+#define KEY2_PIN P02_1 // 按键2
+#define KEY3_PIN P02_3 // 按键3
 #define KEY4_PIN P02_2 // 按键4
+#define KEY5_PIN P02_0 // 按键5
+#define KEY6_PIN P01_0 // 按键6
 
 static uint32               scanner_period = 0;                                 // 按键的扫描周期
 static uint32               key_press_time[KEY_NUMBER];                         // 按键信号持续时长
