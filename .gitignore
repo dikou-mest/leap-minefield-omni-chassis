@@ -50,9 +50,9 @@ Release_m0/
 *.browse
 
 # ---------- IAR 工程自动备份文件 ----------
-Backup*/
-Backup*of*
-*Backup*
+**/project_config/Backup*
+**/Backup of *
+**/Backup (*) of *
 
 # ---------- 通用备份 / 临时 / 交换文件 ----------
 *~
