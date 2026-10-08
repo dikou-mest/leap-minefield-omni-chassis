@@ -16,22 +16,24 @@
 #include "mw_motion.h"
 #include "mw_pid.h"
 
-// È«¾ÖÏµÍ³×´Ì¬±äÁ¿
+// å…¨å±€ç³»ç»ŸçŠ¶æ€å˜é‡
 extern system_status_t g_sys_status;
 extern motion_state_t motion_state;
-extern pid_controller_t overall_pid; // µ×ÅÌpid
-extern pid_controller_t angle_pid;   // ½Ç¶È»·
-extern pid_controller_t omega_pid;   // ½Ç¶È»·
+extern pid_controller_t overall_pid;   // åº•ç›˜pid(å…¼å®¹ä¿ç•™)
+extern pid_controller_t overall_pid_x; // åº•ç›˜Xè½´ä½ç½®/é€Ÿåº¦pid
+extern pid_controller_t overall_pid_y; // åº•ç›˜Yè½´ä½ç½®/é€Ÿåº¦pid
+extern pid_controller_t angle_pid;     // è§’åº¦ç¯
+extern pid_controller_t omega_pid;     // è§’åº¦ç¯
 
-extern pid_controller_t speed_pid_l; // ×óÂÖÂÖËÙ»·
-extern pid_controller_t speed_pid_r; // ×óÂÖÂÖËÙ»·
-extern pid_controller_t speed_pid_b; // ×óÂÖÂÖËÙ»·
+extern pid_controller_t speed_pid_l; // å·¦è½®è½®é€Ÿç¯
+extern pid_controller_t speed_pid_r; // å·¦è½®è½®é€Ÿç¯
+extern pid_controller_t speed_pid_b; // å·¦è½®è½®é€Ÿç¯
 
-extern pid_controller_t angle2speed_pid_l; // ×óÂÖÂÖËÙ»·
-extern pid_controller_t angle2speed_pid_r; // ×óÂÖÂÖËÙ»·
-extern pid_controller_t angle2speed_pid_b; // ×óÂÖÂÖËÙ»·
+extern pid_controller_t angle2speed_pid_l; // å·¦è½®è½®é€Ÿç¯
+extern pid_controller_t angle2speed_pid_r; // å·¦è½®è½®é€Ÿç¯
+extern pid_controller_t angle2speed_pid_b; // å·¦è½®è½®é€Ÿç¯
 
-// pid²ÎÊı
+// pidå‚æ•°
 extern pid_value_t overall_pid_value;
 extern pid_value_t angle_pid_value;
 extern pid_value_t speed_pid_l_value;
@@ -41,14 +43,14 @@ extern pid_value_t angle2speed_pid_l_value;
 extern pid_value_t angle2speed_pid_r_value;
 extern pid_value_t angle2speed_pid_b_value;
 
-// ¶ÓÁĞ¶¨Òå
+// é˜Ÿåˆ—å®šä¹‰
 extern queue_t queue_x;
 extern queue_t queue_y;
 
-// °´¼ü×´Ì¬±äÁ¿¶¨Òå
+// æŒ‰é”®çŠ¶æ€å˜é‡å®šä¹‰
 extern key_state_enum key1_last_state, key1_state, key2_last_state, key2_state, key3_last_state, key3_state, key4_last_state, key4_state, key5_last_state, key5_state, key6_last_state, key6_state;
 
-// ¹ßµ¼³¡µØ¶¨µã×ø±êÊı×é¶¨Òå
+// æƒ¯å¯¼åœºåœ°å®šç‚¹åæ ‡æ•°ç»„å®šä¹‰
 #if POINT_NUM == 6
 extern float point_x[6];
 extern float point_y[6];
@@ -58,16 +60,16 @@ extern float point_y[4];
 #endif
 
 
-// ÏµÍ³³õÊ¼»¯
+// ç³»ç»Ÿåˆå§‹åŒ–
 void system_init(void);
 
-// ÏµÍ³×´Ì¬»ú¸üĞÂ(mainÄÚ²¿µÄwhileÑ­»·ÖĞµ÷ÓÃ)
+// ç³»ç»ŸçŠ¶æ€æœºæ›´æ–°(mainå†…éƒ¨çš„whileå¾ªç¯ä¸­è°ƒç”¨)
 void system_update(void);
 
-// ÏµÍ³ÔËĞĞ×´Ì¬×ª»»
+// ç³»ç»Ÿè¿è¡ŒçŠ¶æ€è½¬æ¢
 void system_set_state(sys_state_t new_state);
 
-// ÏµÍ³»ñÈ¡µ±Ç°×´Ì¬
+// ç³»ç»Ÿè·å–å½“å‰çŠ¶æ€
 sys_state_t system_get_state(void);
 
 #endif

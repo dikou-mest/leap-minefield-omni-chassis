@@ -1,4 +1,4 @@
-/* ----------------------------------------------------------------------
+﻿/* ----------------------------------------------------------------------
  * Project:      CMSIS DSP Library
  * Title:        arm_mve_tables.h
  * Description:  common tables like fft twiddle factors, Bitreverse, reciprocal etc

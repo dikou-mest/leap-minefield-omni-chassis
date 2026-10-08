@@ -3,18 +3,18 @@
 
 uint8 once_count = 0;
 static uint32 inter_count = 0;
-uint8 motion_running = 0; //  ISR ÔËĞĞ±êÖ¾Î»
+volatile uint8 motion_running = 0; //  ISR è¿è¡Œæ ‡å¿—ä½
 void PIT_CH0_Callback(void)
 {
     if (!once_count)
     {
-        hal_encoder_clear_all(); // Æô¶¯Ê±ÇåÁã±àÂëÆ÷¼ÆÊı£¬È·±£³õÊ¼×´Ì¬ÕıÈ·
+        hal_encoder_clear_all(); // å¯åŠ¨æ—¶æ¸…é›¶ç¼–ç å™¨è®¡æ•°ï¼Œç¡®ä¿åˆå§‹çŠ¶æ€æ­£ç¡®
         once_count = 1;
     }
     else
     {
-        //========================================================Ô­Ê¼Êı¾İ»ñÈ¡========================================================//
-        // °´¼üÉ¨Ãè·ÅÔÚÖĞ¶Ï(È·±£ÄÜÏìÓ¦°´¼ü)
+        //========================================================åŸå§‹æ•°æ®è·å–========================================================//
+        // æŒ‰é”®æ‰«ææ”¾åœ¨ä¸­æ–­(ç¡®ä¿èƒ½å“åº”æŒ‰é”®)
         uint8 key_state1 = 0, key_state2 = 0, key_state3 = 0;
         key_scanner();
         key_state1 = key_get_state(KEY_1);
@@ -24,17 +24,17 @@ void PIT_CH0_Callback(void)
             printf("key1:%d,key2:%d,key3:%d\r\n", key_state1, key_state2, key_state3);
 
 
-        // =================================»ô¶û´«¸ĞÆ÷¸üĞÂ£«¹ßµ¼ÀÛ¼ÓÂ·³Ì£«±àÂëÆ÷½ÇËÙ¶È¹ÀËã(ÂÖÏßËÙ¶È¸üĞÂµ½motion_state.wheel_spd_l,motion_state.wheel_spd_r,motion_state.wheel_spd_b,current_vx,currnet_vy) =================================//
+        // =================================éœå°”ä¼ æ„Ÿå™¨æ›´æ–°ï¼‹æƒ¯å¯¼ç´¯åŠ è·¯ç¨‹ï¼‹ç¼–ç å™¨è§’é€Ÿåº¦ä¼°ç®—(è½®çº¿é€Ÿåº¦æ›´æ–°åˆ°motion_state.wheel_spd_l,motion_state.wheel_spd_r,motion_state.wheel_spd_b,current_vx,currnet_vy) =================================//
         mw_motion_update_wheel_speed();
 
-        //============================================= ¶Ô½Ç¶ÈÊı¾İ½øĞĞ´¦Àí =============================================//
-        // 1. imu660ra ½Ç¶È¸üĞÂ(¸üĞÂµ½motion_state.current_angle,current_omegaÓÃ²»µ½)
+        //============================================= å¯¹è§’åº¦æ•°æ®è¿›è¡Œå¤„ç† =============================================//
+        // 1. imu660ra è§’åº¦æ›´æ–°(æ›´æ–°åˆ°motion_state.current_angle,current_omegaç”¨ä¸åˆ°)
         imu660ra_get_acc();
         imu660ra_get_gyro();
-        // 2. È¥¾«¶È·ÀÁãÆ¯
-        imu660ra_gyro_z = (int16)((imu660ra_gyro_z / 10) * 10); // È¥¾«¶È·ÀÁãÆ¯
+        // 2. å»ç²¾åº¦é˜²é›¶æ¼‚
+        imu660ra_gyro_z = (int16)((imu660ra_gyro_z / 10) * 10); // å»ç²¾åº¦é˜²é›¶æ¼‚
 
-        // ·½·¨2£ºÊ¹ÓÃ»ı·ÖÒÔ¼°ZUPTĞŞÕıµÃµ½µ±Ç°½Ç¶È
+        // æ–¹æ³•2ï¼šä½¿ç”¨ç§¯åˆ†ä»¥åŠZUPTä¿®æ­£å¾—åˆ°å½“å‰è§’åº¦
         sensor_imu_t imu_value = (sensor_imu_t){
             .accel_x = imu660ra_acc_x,
             .accel_y = imu660ra_acc_y,
@@ -52,83 +52,106 @@ void PIT_CH0_Callback(void)
 
         if (DEBUG_FLAG)
             printf("wheel_spd_l: %f,wheel_spd_r: %f,wheel_spd_b: %f\r\n", motion_state.wheel_spd_l, motion_state.wheel_spd_r, motion_state.wheel_spd_b);
-        //========================================================Ô­Ê¼Êı¾İ»ñÈ¡========================================================//
+        //========================================================åŸå§‹æ•°æ®è·å–========================================================//
 
-        //========================================================½øĞĞpid¼ÆËã========================================================//
+        //========================================================è¿›è¡Œpidè®¡ç®—========================================================//
         if (!motion_running)
         {
-            return; //  ½ûÓÃ¶¨Ê±Æ÷
+            return; //  ç¦ç”¨å®šæ—¶å™¨
         }
 
         if (motion_state.can_receive == 0)
         {
-            mw_motion_inertial_navigation(); // ÔÚcanÎ´½ÓÊÕµ½Êı¾İ£¬½øĞĞ¹ßµ¼ÅÜÈ¦½øĞĞ´¦Àí
+            mw_motion_inertial_navigation(); // åœ¨canæœªæ¥æ”¶åˆ°æ•°æ®ï¼Œè¿›è¡Œæƒ¯å¯¼è·‘åœˆè¿›è¡Œå¤„ç†
         }
 
         if (DEBUG_FLAG)
             printf("PIT_CH0_Callback\r\n");
 
-        //==========================ËÙ¶È»·15ms½øĞĞÒ»´Î¼ÆËã==========================//
+        //==========================é€Ÿåº¦ç¯15msè¿›è¡Œä¸€æ¬¡è®¡ç®—==========================//
         if (inter_count % 3 == 0)
         {
             float vx = 0, vy = 0;
-            vx = pid_update(&overall_pid, motion_state.target_x, 0);
-            vy = pid_update(&overall_pid, motion_state.target_y, 0); // motion_state.target_x/yÒÑ¾­¹ıcanÍ¨ĞÅ»ñÈ¡µ½ÁË
+            vx = pid_update(&overall_pid_x, motion_state.target_x, 0);
+            vy = pid_update(&overall_pid_y, motion_state.target_y, 0); // motion_state.target_x/yå·²ç»è¿‡cané€šä¿¡è·å–åˆ°äº†
             kinematics_overall_speed_limit(vx, vy);
         }
-        //==========================ËÙ¶È»·15ms½øĞĞÒ»´Î¼ÆËã==========================//
+        //==========================é€Ÿåº¦ç¯15msè¿›è¡Œä¸€æ¬¡è®¡ç®—==========================//
 
-        //==========================½Ç¶È»·ºÍ½âËã10ms½øĞĞÒ»´Î¼ÆËã==========================//
+        //==========================è§’åº¦ç¯å’Œè§£ç®—10msè¿›è¡Œä¸€æ¬¡è®¡ç®—==========================//
         if (inter_count % 2 == 0)
         {
-            if (fabsf(motion_state.current_angle) < ANGLE_DEAD_ZONE)
+            // è§’åº¦ç¯è¯¯å·®è®¡ç®—ä¸æœ€çŸ­è·¯å¾„å½’ä¸€åŒ– (-180Â° ~ +180Â°)
+            float angle_err = motion_state.target_angle - motion_state.current_angle;
+            while (angle_err > 180.0f)  angle_err -= 360.0f;
+            while (angle_err < -180.0f) angle_err += 360.0f;
+
+            // æ­»åŒºå¤„ç†ï¼ˆä»…å¯¹è¯¯å·®åº”ç”¨æ­»åŒºï¼Œä¸¥ç¦ç¯¡æ”¹å…¨å±€ current_angle çŠ¶æ€ï¼‰
+            if (fabsf(angle_err) < ANGLE_DEAD_ZONE)
             {
-                motion_state.current_angle = 0.0f;
+                angle_err = 0.0f;
             }
-            float angle_output = pid_update(&angle_pid, 0, motion_state.current_angle); // ÓÉÓÚ½Ç¶ÈÄæÊ±ÕëÎªÕı(ÍÓÂİÒÇÎ»ÖÃÔÚ±³Ãæ),ÂÖ×ÓË³Ê±ÕëÎªÕı,¹ÊĞèÒªÈ¡·´
 
-            motion_state.target_omega = angle_output; // ´«ÈëÔË¶¯½âËã
-            printf("target_omega:%.2f\r\n", motion_state.target_omega);
+            // è§’åº¦ç¯ PID è¾“å‡ºç»Ÿä¸€ä¸ºè§’é€Ÿåº¦ (rad/s) å¹¶ç¡¬é™å¹…
+            float target_omega_rad = pid_update(&angle_pid, angle_err, 0);
+            #define MAX_ROTATION_RAD_S  4.0f
+            if (target_omega_rad > MAX_ROTATION_RAD_S)  target_omega_rad = MAX_ROTATION_RAD_S;
+            if (target_omega_rad < -MAX_ROTATION_RAD_S) target_omega_rad = -MAX_ROTATION_RAD_S;
+            motion_state.target_omega = target_omega_rad;
+
+            // ä¸–ç•Œåæ ‡ç³»åˆ°è½¦ä½“åæ ‡ç³»çš„é€†æ—‹è½¬æŠ•å½±å˜æ¢ï¼ˆ-Î¸ æ—‹è½¬ï¼‰
+            float rad = -motion_state.current_angle * (PI / 180.0f);
+            float body_vx = (float)(motion_state.target_vx * cosf(rad) - motion_state.target_vy * sinf(rad));
+            float body_vy = (float)(motion_state.target_vx * sinf(rad) + motion_state.target_vy * cosf(rad));
+
             double wheel_speeds[3] = { 0 };
-            // printf("%.2f,%.2f,%.2f\r\n", motion_state.target_vx, motion_state.target_vy, motion_state.target_omega);
-            // printf("%.2f ,0.00\r\n", motion_state.current_angle);
-            // char text[20] = {0};
-            // sprintf(text, "%.2f ,0.00\r\n", motion_state.current_angle);
-            // hal_ble_send_string(text);
-            kinematics_inverse_complete(0, 0, motion_state.target_omega, WHEEL_L, WHEEL_R, wheel_speeds, (double)motion_state.max_speed); // ÂÖËÙ»·ÎŞĞèËÀÇø(ºóÂÖÏà·´·½ÏòÎªyÖá£¬Ë³Ê±Õë90¡ãÎªxÖá)
-            motion_state.wheel_angle2tar_l = wheel_speeds[0];
-            motion_state.wheel_angle2tar_r = wheel_speeds[1];
-            motion_state.wheel_angle2tar_b = wheel_speeds[2];
-            printf("%.2f,%.2f,%.2f\r\n", wheel_speeds[0], wheel_speeds[1], wheel_speeds[2]);
+            // è§’é€Ÿåº¦é€†è§£åˆ†é‡
+            kinematics_inverse_complete(0, 0, motion_state.target_omega, WHEEL_L, WHEEL_R, wheel_speeds, (double)motion_state.max_speed);
+            motion_state.wheel_angle2tar_l = (float)wheel_speeds[0];
+            motion_state.wheel_angle2tar_r = (float)wheel_speeds[1];
+            motion_state.wheel_angle2tar_b = (float)wheel_speeds[2];
 
             memset(&wheel_speeds, 0, sizeof(wheel_speeds));
-            kinematics_inverse_complete(motion_state.target_vx, motion_state.target_vy, 0, WHEEL_L, WHEEL_R, wheel_speeds, (double)motion_state.max_speed); // ÂÖËÙ»·ÎŞĞèËÀÇø(ºóÂÖÏà·´·½ÏòÎªyÖá£¬Ë³Ê±Õë90¡ãÎªxÖá)
-            motion_state.wheel_tar_l = wheel_speeds[0];
-            motion_state.wheel_tar_r = wheel_speeds[1];
-            motion_state.wheel_tar_b = wheel_speeds[2];
-            printf("%.2f,%.2f,%.2f\r\n", wheel_speeds[0], wheel_speeds[1], wheel_speeds[2]);
+            // å¹³ç§»é€Ÿåº¦é€†è§£åˆ†é‡ï¼ˆæŠ•å½±åˆ°è½¦ä½“åæ ‡ç³»åè§£ç®—ï¼‰
+            kinematics_inverse_complete(body_vx, body_vy, 0, WHEEL_L, WHEEL_R, wheel_speeds, (double)motion_state.max_speed);
+            motion_state.wheel_tar_l = (float)wheel_speeds[0];
+            motion_state.wheel_tar_r = (float)wheel_speeds[1];
+            motion_state.wheel_tar_b = (float)wheel_speeds[2];
 
             memset(&wheel_speeds, 0, sizeof(wheel_speeds));
-
         }
-        //==========================½Ç¶È»·ºÍ½âËã10ms½øĞĞÒ»´Î¼ÆËã==========================//
+        //==========================è§’åº¦ç¯å’Œè§£ç®—10msè¿›è¡Œä¸€æ¬¡è®¡ç®—==========================//
 
-        //==========================ÂÖËÙ»·5ms½øĞĞÒ»´Î¼ÆËã==========================//
-        float ff_l = K_FEEDFORWARD * motion_state.wheel_tar_l;
-        float ff_r = K_FEEDFORWARD * motion_state.wheel_tar_r;
-        float ff_b = K_FEEDFORWARD * motion_state.wheel_tar_b;
+        //==========================è½®é€Ÿç¯5msè¿›è¡Œä¸€æ¬¡è®¡ç®—==========================//
+        // 1. åˆæˆå„å•è½®çš„ç‰©ç†é—­ç¯ç›®æ ‡é€Ÿåº¦ï¼ˆå¹³ç§»åˆ†é‡ + è‡ªè½¬åˆ†é‡ï¼‰
+        float target_spd_l = motion_state.wheel_tar_l + motion_state.wheel_angle2tar_l;
+        float target_spd_r = motion_state.wheel_tar_r + motion_state.wheel_angle2tar_r;
+        float target_spd_b = motion_state.wheel_tar_b + motion_state.wheel_angle2tar_b;
 
-        motion_state.motor_duty_l += (int32)pid_update_incremental(&speed_pid_l, motion_state.wheel_tar_l, motion_state.wheel_spd_l);
-        motion_state.motor_duty_r += (int32)pid_update_incremental(&speed_pid_r, motion_state.wheel_tar_r, motion_state.wheel_spd_r);
-        motion_state.motor_duty_b += (int32)pid_update_incremental(&speed_pid_b, motion_state.wheel_tar_b, motion_state.wheel_spd_b);
+        // 2. è½®é€Ÿ PID å¢é‡å¼é—­ç¯è¿½è¸ªåˆæˆåçš„æ€»ç›®æ ‡ï¼ˆæ¿€æ´» Kp æ¯”ä¾‹åº¦ï¼Œå½»åº•æ¶ˆé™¤è‡ªè½¬å†…è€—ï¼‰
+        motion_state.motor_duty_l += (int32)pid_update_incremental(&speed_pid_l, target_spd_l, motion_state.wheel_spd_l);
+        motion_state.motor_duty_r += (int32)pid_update_incremental(&speed_pid_r, target_spd_r, motion_state.wheel_spd_r);
+        motion_state.motor_duty_b += (int32)pid_update_incremental(&speed_pid_b, target_spd_b, motion_state.wheel_spd_b);
 
-        float angle_l = K_FEEDFORWARD * motion_state.wheel_angle2tar_l;
-        float angle_r = K_FEEDFORWARD * motion_state.wheel_angle2tar_r;
-        float angle_b = K_FEEDFORWARD * motion_state.wheel_angle2tar_b;
+        // 2.1 å¢é‡ç´¯åŠ å€¼é™å¹…(Â±10000)ã€‚é©±åŠ¨å±‚åªåšå±€éƒ¨é™å¹…ä¸”ä¸å›å†™ä¸­é—´å±‚çŠ¶æ€ï¼Œ
+        //     æ•…å¿…é¡»åœ¨æ­¤å¤„çº¦æŸç´¯åŠ å™¨ï¼Œé¿å…å ç©ºæ¯”é¥±å’ŒæœŸé—´å†…éƒ¨"è™šè´¦"æ— ç•Œå¢é•¿ï¼Œ
+        //     é€ æˆåå‘å›é€€è¿Ÿé’ï¼›é™å¹…åŒæ—¶å……å½“æŠ—ç§¯åˆ†é¥±å’Œã€‚
+        if (motion_state.motor_duty_l > 10000)       motion_state.motor_duty_l = 10000;
+        else if (motion_state.motor_duty_l < -10000) motion_state.motor_duty_l = -10000;
+        if (motion_state.motor_duty_r > 10000)       motion_state.motor_duty_r = 10000;
+        else if (motion_state.motor_duty_r < -10000) motion_state.motor_duty_r = -10000;
+        if (motion_state.motor_duty_b > 10000)       motion_state.motor_duty_b = 10000;
+        else if (motion_state.motor_duty_b < -10000) motion_state.motor_duty_b = -10000;
 
-        hal_motor_set_duty_left((int32)(motion_state.motor_duty_l + ff_l + angle_l));
-        hal_motor_set_duty_right((int32)(motion_state.motor_duty_r + ff_r + angle_r));
-        hal_motor_set_duty_back((int32)(motion_state.motor_duty_b + ff_b + angle_b));
+        // 3. æ€»ç›®æ ‡é€Ÿåº¦å‰é¦ˆï¼ˆå…‹æœåç”µåŠ¿ï¼Œä¸ PID ååŒï¼‰
+        float ff_l = K_FEEDFORWARD * target_spd_l;
+        float ff_r = K_FEEDFORWARD * target_spd_r;
+        float ff_b = K_FEEDFORWARD * target_spd_b;
+
+        // 4. ä¸‹å‘ç”µæœºé©±åŠ¨ï¼ˆç§»é™¤å¤šä½™çš„å¤–å±‚è£¸å¼€ç¯ç¡¬æ¨ï¼‰
+        hal_motor_set_duty_left((int32)(motion_state.motor_duty_l + ff_l));
+        hal_motor_set_duty_right((int32)(motion_state.motor_duty_r + ff_r));
+        hal_motor_set_duty_back((int32)(motion_state.motor_duty_b + ff_b));
 
         if (DEBUG_FLAG)
         {
@@ -137,8 +160,8 @@ void PIT_CH0_Callback(void)
             // printf("%.2f,%.2f ,%.2f ,%.2f\r\n", motion_state.target_x, motion_state.target_y, motion_state.target_vx, motion_state.target_vy);
             // hal_ble_send_string(text);
         }
-        //==========================ÂÖËÙ»·5ms½øĞĞÒ»´Î¼ÆËã==========================//
-        //========================================================½øĞĞpid¼ÆËã========================================================//
+        //==========================è½®é€Ÿç¯5msè¿›è¡Œä¸€æ¬¡è®¡ç®—==========================//
+        //========================================================è¿›è¡Œpidè®¡ç®—========================================================//
         inter_count = (inter_count + 1) % 6;
     }
 }
@@ -157,5 +180,11 @@ void PIT_CH18_Callback(void) // 1ms
             motion_state.target_x = queue_read(&queue_x);
             motion_state.target_y = queue_read(&queue_y);
         }
+    }
+    else
+    {
+        count_1ms = 0;
+        queue_clear(&queue_x);
+        queue_clear(&queue_y);
     }
 }

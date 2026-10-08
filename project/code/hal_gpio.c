@@ -1,4 +1,4 @@
-/* GPIO ·â×°ÊµÏÖ */
+ï»¿/* GPIO å°è£…å®ç° */
 #include "hal_gpio.h"
 
 void hal_gpio_init(uint32 key_scan_tim)
@@ -13,7 +13,7 @@ void hal_gpio_init(uint32 key_scan_tim)
     // gpio_init(KEY2_PIN, GPI, 1, GPI_FLOATING_IN);
     // gpio_init(KEY3_PIN, GPI, 1, GPI_FLOATING_IN);
     // gpio_init(KEY4_PIN, GPI, 1, GPI_FLOATING_IN);
-    key_init(key_scan_tim); //°´¼üÉ¨ÃèÖÜÆÚ(µ¥Î»ms)
+    key_init(key_scan_tim); //æŒ‰é”®æ‰«æå‘¨æœŸ(å•ä½ms)
 }
 
 void hal_led_set(uint8 id, uint8 on)
@@ -31,4 +31,4 @@ void hal_buzzer_set(uint8 on)
     gpio_set_level(BUZZER_PIN, on);
 }
 
-// °´¼üÏà¹Ø¼ûzf_device_key.c/.h
+// æŒ‰é”®ç›¸å…³è§zf_device_key.c/.h

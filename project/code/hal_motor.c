@@ -1,66 +1,59 @@
 // filepath: hal_motor.c
-// µç»ú·ÖÁ¿Âß¼­²ãÊµÏÖ - PWM Çı¶¯Èı¸öÂÖ×Ó
+// ç”µæœºåˆ†é‡é€»è¾‘å±‚å®ç° - PWM é©±åŠ¨ä¸‰ä¸ªè½®å­
 
 #include "hal_motor.h"
 
-// ================================ µç»ú³õÊ¼»¯ ================================
+// ================================ ç”µæœºåˆå§‹åŒ– ================================
 void hal_motor_init(void)
 {
-    // ³õÊ¼»¯Èı¸öÂÖ×ÓµÄ PWM Í¨µÀ£¬ÆµÂÊ 20kHz£¬³õÊ¼Õ¼¿Õ±È 0
+    // åˆå§‹åŒ–ä¸‰ä¸ªè½®å­çš„ PWM é€šé“ï¼Œé¢‘ç‡ 20kHzï¼Œåˆå§‹å ç©ºæ¯” 0
 
     pwm_init(MOTOR_L_PWM_CH, 20000, 0);
     pwm_init(MOTOR_R_PWM_CH, 20000, 0);
     pwm_init(MOTOR_B_PWM_CH, 20000, 0);
 
     gpio_init(LIN_1, GPO, 1, GPO_PUSH_PULL);
-    gpio_init(LIN_2, GPO, 0, GPO_PUSH_PULL); // ÕıÏò
+    gpio_init(LIN_2, GPO, 0, GPO_PUSH_PULL); // æ­£å‘
 
     gpio_init(RIN_1, GPO, 1, GPO_PUSH_PULL);
-    gpio_init(RIN_2, GPO, 0, GPO_PUSH_PULL); // ÕıÏò
+    gpio_init(RIN_2, GPO, 0, GPO_PUSH_PULL); // æ­£å‘
 
     gpio_init(BIN_1, GPO, 1, GPO_PUSH_PULL);
-    gpio_init(BIN_2, GPO, 0, GPO_PUSH_PULL); // ÕıÏò
+    gpio_init(BIN_2, GPO, 0, GPO_PUSH_PULL); // æ­£å‘
 }
 
-// ================================ PWM ·ûºÅ´¦Àí ================================
+// ================================ PWM ç¬¦å·å¤„ç† ================================
 static void _set_pwm_signed(pwm_channel_enum ch, int32 duty)
 {
-    // // ËÀÇø²¹³¥£º³¬¹ıãĞÖµºóÔÚÊä³öÉÏµş¼ÓËÀÇøÖµ£¬Ê¹µç»úÏìÓ¦ÏßĞÔ»¯
+    // // æ­»åŒºè¡¥å¿ï¼šè¶…è¿‡é˜ˆå€¼ååœ¨è¾“å‡ºä¸Šå åŠ æ­»åŒºå€¼ï¼Œä½¿ç”µæœºå“åº”çº¿æ€§åŒ–
     // if (duty < ZONE_VELOCITY)
-    //     duty += (int32)ZONE_VELOCITY; // ²¹³¥ËÀÇø£¬È·±£Ğ¡Êä³öÒ²ÄÜÇı¶¯Á¦¾Ø
+    //     duty += (int32)ZONE_VELOCITY; // è¡¥å¿æ­»åŒºï¼Œç¡®ä¿å°è¾“å‡ºä¹Ÿèƒ½é©±åŠ¨åŠ›çŸ©
 
     if (duty > 10000)
         duty = 10000;
     pwm_set_duty(ch, (uint32)duty);
 }
 
-// ================================ µ¥ÂÖËÙ¶È¿ØÖÆ ================================
+// ================================ å•è½®é€Ÿåº¦æ§åˆ¶ ================================
 void hal_motor_set_duty_left(int32 duty)
 {
-    uint8 flag = 0;
-    // ÉèÖÃ×óÂÖ PWM Õ¼¿Õ±È
+    // è®¾ç½®å·¦è½® PWM å ç©ºæ¯”
     if (duty < 0)
     {
-        // ·´Ïò
+        // åå‘
         gpio_set_level(LIN_1, 0);
         gpio_set_level(LIN_2, 1);
-        duty = -duty; // ×ªÎªÕıÊı´¦ÀíÕ¼¿Õ±È
-        flag = 1;
+        duty = -duty; // è½¬ä¸ºæ­£æ•°å¤„ç†å ç©ºæ¯”
     }
     else
     {
-        // ÕıÏò
+        // æ­£å‘
         gpio_set_level(LIN_1, 1);
         gpio_set_level(LIN_2, 0);
-        flag = 0;
     }
-    if (duty >= 10000)
+    if (duty > 10000)
     {
         duty = 10000;
-        if (flag)
-            motion_state.motor_duty_l = -10000;
-        else
-            motion_state.motor_duty_l = 10000;
     }
 
     _set_pwm_signed(MOTOR_L_PWM_CH, duty);
@@ -68,77 +61,62 @@ void hal_motor_set_duty_left(int32 duty)
 
 void hal_motor_set_duty_right(int32 duty)
 {
-    uint8 flag = 0; // ÕıÏò0,·´Ïò1
-
-    // ÉèÖÃÓÒÂÖ PWM Õ¼¿Õ±È
+    // è®¾ç½®å³è½® PWM å ç©ºæ¯”
     if (duty < 0)
     {
-        // ·´Ïò
+        // åå‘
         gpio_set_level(RIN_1, 0);
         gpio_set_level(RIN_2, 1);
-        duty = -duty; // ×ªÎªÕıÊı´¦ÀíÕ¼¿Õ±È
-        flag = 1;
+        duty = -duty; // è½¬ä¸ºæ­£æ•°å¤„ç†å ç©ºæ¯”
     }
     else
     {
-        // ÕıÏò
+        // æ­£å‘
         gpio_set_level(RIN_1, 1);
         gpio_set_level(RIN_2, 0);
-        flag = 0;
     }
-    if (duty >= 10000)
+    if (duty > 10000)
     {
         duty = 10000;
-        if (flag)
-            motion_state.motor_duty_r = -10000;
-        else
-            motion_state.motor_duty_r = 10000;
     }
     _set_pwm_signed(MOTOR_R_PWM_CH, duty);
 }
 
 void hal_motor_set_duty_back(int32 duty)
 {
-    uint8 flag = 0; // ÕıÏò0,·´Ïò1
-    // ÉèÖÃºóÂÖ PWM Õ¼¿Õ±È
+    // è®¾ç½®åè½® PWM å ç©ºæ¯”
     if (duty < 0)
     {
-        // ·´Ïò
+        // åå‘
         gpio_set_level(BIN_1, 0);
         gpio_set_level(BIN_2, 1);
-        duty = -duty; // ×ªÎªÕıÊı´¦ÀíÕ¼¿Õ±È
-        flag = 1;
+        duty = -duty; // è½¬ä¸ºæ­£æ•°å¤„ç†å ç©ºæ¯”
     }
     else
     {
-        // ÕıÏò
+        // æ­£å‘
         gpio_set_level(BIN_1, 1);
         gpio_set_level(BIN_2, 0);
-        flag = 0;
     }
-    if (duty >= 10000)
+    if (duty > 10000)
     {
         duty = 10000;
-        if (flag)
-            motion_state.motor_duty_b = -10000;
-        else
-            motion_state.motor_duty_b = 10000;
     }
     _set_pwm_signed(MOTOR_B_PWM_CH, duty);
 }
 
-// ================================ ÅúÁ¿ÉèÖÃÈıÂÖËÙ¶È ================================
+// ================================ æ‰¹é‡è®¾ç½®ä¸‰è½®é€Ÿåº¦ ================================
 void hal_motor_set_duty_all(int32 duty_left, int32 duty_right, int32 duty_back)
 {
-    // Í¬Ê±ÉèÖÃÈı¸öÂÖ×ÓµÄ PWM Õ¼¿Õ±È
+    // åŒæ—¶è®¾ç½®ä¸‰ä¸ªè½®å­çš„ PWM å ç©ºæ¯”
     hal_motor_set_duty_left(duty_left);
     hal_motor_set_duty_right(duty_right);
     hal_motor_set_duty_back(duty_back);
 }
 
-// ================================ Í£Ö¹ËùÓĞµç»ú ================================
+// ================================ åœæ­¢æ‰€æœ‰ç”µæœº ================================
 void hal_motor_stop_all(void)
 {
-    // Í£Ö¹ËùÓĞÂÖ×ÓµÄ×ª¶¯
+    // åœæ­¢æ‰€æœ‰è½®å­çš„è½¬åŠ¨
     hal_motor_set_duty_all(0, 0, 0);
 }

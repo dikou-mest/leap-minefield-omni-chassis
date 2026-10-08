@@ -1,7 +1,7 @@
 #include "hal_flash.h"
 
 /*
-Flash´æ·Å½á¹¹:
+Flashå­˜æ”¾ç»“æ„:
 FLASH_TEST_ADDR: angle_kp angle_ki angle_kd
 FLASH_TEST_ADDR + 3 * sizeof(uint32_t ): speed_l_kp speed_l_ki speed_l_kd
 FLASH_TEST_ADDR + 6 * sizeof(uint32_t ): speed_r_kp speed_r_ki speed_r_kd
@@ -10,12 +10,12 @@ FLASH_TEST_ADDR + 12 * sizeof(uint32_t ): max_speed
 */
 
 /**
- * @brief ³õÊ¼»¯ HAL Flash Ä£¿é
+ * @brief åˆå§‹åŒ– HAL Flash æ¨¡å—
  *
- * µ÷ÓÃµ×²ã Flash ³õÊ¼»¯º¯Êı£¬ÅäÖÃ Flash ¿ØÖÆÆ÷µÄ»ù±¾¹¤×÷×´Ì¬¡£
+ * è°ƒç”¨åº•å±‚ Flash åˆå§‹åŒ–å‡½æ•°ï¼Œé…ç½® Flash æ§åˆ¶å™¨çš„åŸºæœ¬å·¥ä½œçŠ¶æ€ã€‚
  *
- * @param ÎŞ
- * @return ÎŞ
+ * @param æ— 
+ * @return æ— 
  */
 void hal_flash_init(void)
 {
@@ -23,28 +23,28 @@ void hal_flash_init(void)
 }
 
 /**
- * @brief ½« PID ²ÎÊıºÍÔË¶¯×´Ì¬Êı¾İĞ´Èë Flash
+ * @brief å°† PID å‚æ•°å’Œè¿åŠ¨çŠ¶æ€æ•°æ®å†™å…¥ Flash
  *
- * ¸Ãº¯Êı½«½Ç¶È PID¡¢ËÙ¶È PID£¨×ó¡¢ÓÒ¡¢ºó£©ÒÔ¼°×î´óËÙ¶È²ÎÊıĞ´Èëµ½ Flash ´æ´¢Æ÷ÖĞ¡£
- * Ğ´Èë¹ı³Ì°üÀ¨ÉÈÇø²Á³ı¡¢²Á³ıÑéÖ¤ºÍÊı¾İĞ´ÈëÈı¸ö²½Öè¡£
+ * è¯¥å‡½æ•°å°†è§’åº¦ PIDã€é€Ÿåº¦ PIDï¼ˆå·¦ã€å³ã€åï¼‰ä»¥åŠæœ€å¤§é€Ÿåº¦å‚æ•°å†™å…¥åˆ° Flash å­˜å‚¨å™¨ä¸­ã€‚
+ * å†™å…¥è¿‡ç¨‹åŒ…æ‹¬æ‰‡åŒºæ“¦é™¤ã€æ“¦é™¤éªŒè¯å’Œæ•°æ®å†™å…¥ä¸‰ä¸ªæ­¥éª¤ã€‚
  *
- * @param ÎŞ
- * @return int8 Ğ´Èë½á¹û£º1-³É¹¦£»0-²Á³ıÊ§°Ü
+ * @param æ— 
+ * @return int8 å†™å…¥ç»“æœï¼š1-æˆåŠŸï¼›0-æ“¦é™¤å¤±è´¥
  */
 uint8 hal_write_data_to_flash(void)
 {
-    // 1. ²Á³ıÉÈÇø
+    // 1. æ“¦é™¤æ‰‡åŒº
     Cy_FlashSectorErase(FLASH_TEST_ADDR, CY_FLASH_DRIVER_BLOCKING);
     while (!Cy_Is_SROM_API_Completed())
         ;
 
-    // 2. ¼ì²éÊÇ·ñ²Á³ı³É¹¦
+    // 2. æ£€æŸ¥æ˜¯å¦æ“¦é™¤æˆåŠŸ
     if (!Cy_WorkFlashBlankCheck(FLASH_TEST_ADDR, CY_FLASH_DRIVER_BLOCKING))
     {
-        return 0; // ²Á³ıÊ§°Ü
+        return 0; // æ“¦é™¤å¤±è´¥
     }
 
-    // ´æ·Å½øÈëflashµÄÊı¾İ
+    // å­˜æ”¾è¿›å…¥flashçš„æ•°æ®
     uint32 write_data[14] = {
         (uint32)(angle_pid_value.kp * 100 + PID_OFFSET),
         (uint32)(angle_pid_value.ki * 100 + PID_OFFSET),
@@ -59,7 +59,7 @@ uint8 hal_write_data_to_flash(void)
         (uint32)(speed_pid_b_value.ki * 100 + PID_OFFSET),
         (uint32)(speed_pid_b_value.kd * 100 + PID_OFFSET),
         (uint32)motion_state.max_speed,
-        (uint32)g_sys_status.flash_read_flag
+        FLASH_MAGIC_KEY
     };
     for (uint8 i = 0; i < 14; i++)
     {
@@ -71,29 +71,29 @@ uint8 hal_write_data_to_flash(void)
 }
 
 /**
- * @brief ´Ó Flash ÖĞ¶ÁÈ¡ PID ²ÎÊıºÍÔË¶¯×´Ì¬Êı¾İ
+ * @brief ä» Flash ä¸­è¯»å– PID å‚æ•°å’Œè¿åŠ¨çŠ¶æ€æ•°æ®
  *
- * ¸Ãº¯Êı´ÓÖ¸¶¨µÄ Flash µØÖ·¶ÁÈ¡´æ´¢µÄ PID ¿ØÖÆ²ÎÊıºÍ×î´óËÙ¶ÈÖµ£¬
- * ²¢½«¶ÁÈ¡µÄÊı¾İ¸³Öµ¸ø¶ÔÓ¦µÄÈ«¾Ö±äÁ¿¡£¶ÁÈ¡µÄÊı¾İ°üÀ¨£º
- * - ½Ç¶È»· PID ²ÎÊı (kp, ki, kd)
- * - ×óÂÖËÙ¶È»· PID ²ÎÊı (kp, ki, kd)
- * - ÓÒÂÖËÙ¶È»· PID ²ÎÊı (kp, ki, kd)
- * - ºóÂÖËÙ¶È»· PID ²ÎÊı (kp, ki, kd)
- * - ×î´óËÙ¶ÈÏŞÖÆÖµ
+ * è¯¥å‡½æ•°ä»æŒ‡å®šçš„ Flash åœ°å€è¯»å–å­˜å‚¨çš„ PID æ§åˆ¶å‚æ•°å’Œæœ€å¤§é€Ÿåº¦å€¼ï¼Œ
+ * å¹¶å°†è¯»å–çš„æ•°æ®èµ‹å€¼ç»™å¯¹åº”çš„å…¨å±€å˜é‡ã€‚è¯»å–çš„æ•°æ®åŒ…æ‹¬ï¼š
+ * - è§’åº¦ç¯ PID å‚æ•° (kp, ki, kd)
+ * - å·¦è½®é€Ÿåº¦ç¯ PID å‚æ•° (kp, ki, kd)
+ * - å³è½®é€Ÿåº¦ç¯ PID å‚æ•° (kp, ki, kd)
+ * - åè½®é€Ÿåº¦ç¯ PID å‚æ•° (kp, ki, kd)
+ * - æœ€å¤§é€Ÿåº¦é™åˆ¶å€¼
  *
- * @note ËùÓĞ PID ²ÎÊıÔÚ Flash ÖĞÒÔÕûÊıĞÎÊ½´æ´¢ (Êµ¼ÊÖµ * 100),
- *       ¶ÁÈ¡Ê±ĞèÒª³ıÒÔ 100.00 ×ª»»Îª¸¡µãĞÍ
- * @note ¶ÁÈ¡Ç°ĞèÒªÏÈÊ¹ÄÜ Work Flash Ó³Éä²¢ÇåÀí»º´æ
+ * @note æ‰€æœ‰ PID å‚æ•°åœ¨ Flash ä¸­ä»¥æ•´æ•°å½¢å¼å­˜å‚¨ (å®é™…å€¼ * 100),
+ *       è¯»å–æ—¶éœ€è¦é™¤ä»¥ 100.00 è½¬æ¢ä¸ºæµ®ç‚¹å‹
+ * @note è¯»å–å‰éœ€è¦å…ˆä½¿èƒ½ Work Flash æ˜ å°„å¹¶æ¸…ç†ç¼“å­˜
  */
 void hal_read_data_from_flash(void)
 {
     uint32_t* flash_ptr = (uint32_t*)FLASH_TEST_ADDR;
 
-    // Ê¹ÄÜ Work Flash Ó³Éä
+    // ä½¿èƒ½ Work Flash æ˜ å°„
     Cy_Flashc_SetWorkMap(CY_FLASH_MAPPING_A);
-    __DSB(); // È·±£Ó³ÉäÍê³É
-    __ISB(); // Ö¸ÁîÍ¬²½
-    // ÇåÀí»º´æ,¶ÁÈ¡Êı¾İ
+    __DSB(); // ç¡®ä¿æ˜ å°„å®Œæˆ
+    __ISB(); // æŒ‡ä»¤åŒæ­¥
+    // æ¸…ç†ç¼“å­˜,è¯»å–æ•°æ®
     SCB_InvalidateDCache_by_Addr(flash_ptr, 14 * sizeof(uint32_t));
     // for (int i = 0; i < 14; i++)
     //     printf("%.2f ", ((flash_ptr[i]) * 1.00 / 100) - 5);
@@ -116,13 +116,19 @@ void hal_read_flag_from_flash(void)
 {
     uint32_t* flash_ptr = (uint32_t*)FLASH_TEST_ADDR;
 
-    // Ê¹ÄÜ Work Flash Ó³Éä
+    // ä½¿èƒ½ Work Flash æ˜ å°„
     Cy_Flashc_SetWorkMap(CY_FLASH_MAPPING_A);
-    __DSB(); // È·±£Ó³ÉäÍê³É
-    __ISB(); // Ö¸ÁîÍ¬²½
-    // ÇåÀí»º´æ,¶ÁÈ¡Êı¾İ
+    __DSB(); // ç¡®ä¿æ˜ å°„å®Œæˆ
+    __ISB(); // æŒ‡ä»¤åŒæ­¥
+    // æ¸…ç†ç¼“å­˜,è¯»å–æ•°æ®
     SCB_InvalidateDCache_by_Addr(flash_ptr, 14 * sizeof(uint32_t));
 
-    g_sys_status.flash_read_flag = (uint32)flash_ptr[13];
-
+    if (flash_ptr[13] == FLASH_MAGIC_KEY)
+    {
+        g_sys_status.flash_read_flag = 1;
+    }
+    else
+    {
+        g_sys_status.flash_read_flag = 0;
+    }
 }

@@ -1,23 +1,23 @@
-#ifndef __MW_ATTITUDE_H__
+ï»¿#ifndef __MW_ATTITUDE_H__
 #define __MW_ATTITUDE_H__
 
 #include "common_typedef.h"
 
 int8 IMU_Init(void);
 
-// ÉÏµç×Ô¼ì£¬¹À¼ÆÍÓÂİ³õÊ¼ÁãÆ«£¬·µ»Ø Z Öá³õÊ¼Æ«ÖÃÖµ (rad/s)
+// ä¸Šç”µè‡ªæ£€ï¼Œä¼°è®¡é™€èºåˆå§‹é›¶åï¼Œè¿”å› Z è½´åˆå§‹åç½®å€¼ (rad/s)
 float IMU_Check(void);
 
-// ×ËÌ¬ÖØÖÃ£¬½«Æ«º½½ÇÓëËÄÔªÊı¹éÁã£¬ÖØĞÂ³õÊ¼»¯ÁãÆ«¹À¼Æ
+// å§¿æ€é‡ç½®ï¼Œå°†åèˆªè§’ä¸å››å…ƒæ•°å½’é›¶ï¼Œé‡æ–°åˆå§‹åŒ–é›¶åä¼°è®¡
 void IMU_ReInit(void);
 
 /**
- * @brief ×ËÌ¬¸üĞÂ£¨ËÄÔªÊı Mahony + ÂÖËÙ¸¨ÖúÆ«º½Æ«ÖÃ¹À¼Æ£©
+ * @brief å§¿æ€æ›´æ–°ï¼ˆå››å…ƒæ•° Mahony + è½®é€Ÿè¾…åŠ©åèˆªåç½®ä¼°è®¡ï¼‰
  *
- * @param imu     IMU ´«¸ĞÆ÷Êı¾İÖ¸Õë
- * @param z_omega Êä³ö²ÎÊı£¬ĞŞÕıºóµÄ Z Öá½ÇËÙ¶È (rad/s)
- * @param dt      ²ÉÑùÖÜÆÚ (s)
- * @return        µ±Ç°Æ«º½½Ç (rad)
+ * @param imu     IMU ä¼ æ„Ÿå™¨æ•°æ®æŒ‡é’ˆ
+ * @param z_omega è¾“å‡ºå‚æ•°ï¼Œä¿®æ­£åçš„ Z è½´è§’é€Ÿåº¦ (rad/s)
+ * @param dt      é‡‡æ ·å‘¨æœŸ (s)
+ * @return        å½“å‰åèˆªè§’ (rad)
  */
 float attitude_update_quat_yaw_integrate_optimized(sensor_imu_t* imu, float* z_omega, float dt);
 

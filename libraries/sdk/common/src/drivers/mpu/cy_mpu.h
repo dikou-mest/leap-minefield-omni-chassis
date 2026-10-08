@@ -1,4 +1,4 @@
-/***************************************************************************//**
+﻿/***************************************************************************//**
 * \file         cy_mpu.h
 * \version      `$CY_MAJOR_VERSION`.`$CY_MINOR_VERSION`
 * \platform     Microcontroller family or derivative or all platforms

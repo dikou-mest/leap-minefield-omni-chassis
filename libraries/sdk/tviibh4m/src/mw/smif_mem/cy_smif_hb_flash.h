@@ -1,4 +1,4 @@
-/* cy_smif_hb_flash.h - Source Code for Cypress's Low Level Driver */
+﻿/* cy_smif_hb_flash.h - Source Code for Cypress's Low Level Driver */
 
 #ifndef CY_SMIF_HB_FLASH_H
 #define CY_SMIF_HB_FLASH_H

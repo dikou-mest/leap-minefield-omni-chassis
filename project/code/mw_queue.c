@@ -1,6 +1,6 @@
 #include "mw_queue.h"
 
-// ¶ÓÁĞ³õÊ¼»¯£¬½«¶ÓÍ·¶ÓÎ²¼°¼ÆÊıÇåÁã
+// é˜Ÿåˆ—åˆå§‹åŒ–ï¼Œå°†é˜Ÿå¤´é˜Ÿå°¾åŠè®¡æ•°æ¸…é›¶
 void queue_init(queue_t* queue)
 {
     if (queue == 0) return;
@@ -9,17 +9,23 @@ void queue_init(queue_t* queue)
     queue->count = 0;
 }
 
-// ¶ÓÁĞµÄĞ´Èë
-// Èç¹û¶ÓÁĞÒÑ¾­ÂúÁË£¬ĞÂµÄÊı¾İ»á¸²¸Ç×îÀÏµÄÊı¾İ£¨¶ÓÍ·ºóÒÆ£©
+// æ¸…ç©ºé˜Ÿåˆ—
+void queue_clear(queue_t* queue)
+{
+    queue_init(queue);
+}
+
+// é˜Ÿåˆ—çš„å†™å…¥
+// å¦‚æœé˜Ÿåˆ—å·²ç»æ»¡äº†ï¼Œæ–°çš„æ•°æ®ä¼šè¦†ç›–æœ€è€çš„æ•°æ®ï¼ˆé˜Ÿå¤´åç§»ï¼‰
 void queue_write(queue_t* queue, float data)
 {
     if (queue == 0) return;
 
-    // °ÑÊı¾İ·ÅÈë¶ÓÎ²
+    // æŠŠæ•°æ®æ”¾å…¥é˜Ÿå°¾
     queue->data[queue->tail] = data;
     queue->tail = (queue->tail + 1) % 500;
 
-    // Ôö¼ÓÊı¾İÔªËØ¼ÆÊı£¬Èç¹û¶ÓÁĞÂúÔò¸üĞÂÍ·Ö¸Õë¸²¸Ç
+    // å¢åŠ æ•°æ®å…ƒç´ è®¡æ•°ï¼Œå¦‚æœé˜Ÿåˆ—æ»¡åˆ™æ›´æ–°å¤´æŒ‡é’ˆè¦†ç›–
     if (queue->count < 500)
     {
         queue->count++;
@@ -30,8 +36,8 @@ void queue_write(queue_t* queue, float data)
     }
 }
 
-// ¶ÓÁĞµÄ¶ÁÈ¡
-// Èç¹û¶ÓÁĞÎª¿Õ£¬Ôò·µ»Ø 0.0f
+// é˜Ÿåˆ—çš„è¯»å–
+// å¦‚æœé˜Ÿåˆ—ä¸ºç©ºï¼Œåˆ™è¿”å› 0.0f
 float queue_read(queue_t* queue)
 {
     if (queue == 0 || queue->count == 0) return 0.0f;
@@ -43,21 +49,21 @@ float queue_read(queue_t* queue)
     return ret;
 }
 
-// ¶ÓÁĞ¶ÁÈ¡ÇÒÁ¢¿ÌĞ´ÈëĞÂÊı¾İ£¬²¢·µ»ØÀÏÊı¾İ
-// ÕâÖÖĞ´·¨³£¼ûÓÚ¶¨³¤ÑÓ³ÙÂË²¨µÈÓ¦ÓÃ
+// é˜Ÿåˆ—è¯»å–ä¸”ç«‹åˆ»å†™å…¥æ–°æ•°æ®ï¼Œå¹¶è¿”å›è€æ•°æ®
+// è¿™ç§å†™æ³•å¸¸è§äºå®šé•¿å»¶è¿Ÿæ»¤æ³¢ç­‰åº”ç”¨
 float queue_write_read(queue_t* queue, float data)
 {
     float ret = 0.0f;
 
     if (queue == 0) return 0.0f;
 
-    // ÏÈ¶ÁÈ¡ÀÏµÄÊı¾İ
+    // å…ˆè¯»å–è€çš„æ•°æ®
     if (queue->count > 0)
     {
         ret = queue_read(queue);
     }
 
-    // ºóĞ´ÈëĞÂµÄÊı¾İ
+    // åå†™å…¥æ–°çš„æ•°æ®
     queue_write(queue, data);
 
     return ret;

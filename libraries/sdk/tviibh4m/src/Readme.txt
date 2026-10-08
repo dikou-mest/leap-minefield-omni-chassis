@@ -1,4 +1,4 @@
-1. CYT3BB devices support only one CM7 core (CM7_0)
+﻿1. CYT3BB devices support only one CM7 core (CM7_0)
 2. CYT4BB devices support two CM7 cores (CM7_0 and CM7_1)
 
 For CYT3BB devices, in the main_cm0plus.c source file,

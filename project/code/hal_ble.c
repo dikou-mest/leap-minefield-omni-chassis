@@ -1,4 +1,4 @@
-/* BLE6A20 ·â×°ÊµÏÖ£¬Ê¹ÓÃ zf_device_ble6a20 Ìá¹©µÄ½Ó¿Ú */
+/* BLE6A20 å°è£…å®ç°ï¼Œä½¿ç”¨ zf_device_ble6a20 æä¾›çš„æ¥å£ */
 #include "hal_ble.h"
 
 fifo_struct ble6a20_fifo;
@@ -22,41 +22,45 @@ bool hal_ble_send_buffer(const uint8* buff, uint32 len)
 {
     if (buff && len)
     {
-        ble6a20_send_buffer(buff, len); // À¶ÑÀ×ª´®¿ÚÄ£¿é ·¢ËÍÊı¾İ¿é
+        ble6a20_send_buffer(buff, len); // è“ç‰™è½¬ä¸²å£æ¨¡å— å‘é€æ•°æ®å—
         return true;
     }
     return false;
 }
 
 /**
- * @brief BLE½ÓÊÕ»Øµ÷º¯Êı
+ * @brief BLEæ¥æ”¶å›è°ƒå‡½æ•°
  *
- * ´Ëº¯ÊıÓÃÓÚ´¦ÀíBLE½ÓÊÕµ½µÄÊı¾İ¡£µ±BLEÄ£¿é½ÓÊÕµ½Êı¾İÊ±£¬
- * »áµ÷ÓÃ´Ë»Øµ÷º¯Êı½øĞĞÏàÓ¦´¦Àí
+ * æ­¤å‡½æ•°ç”¨äºå¤„ç†BLEæ¥æ”¶åˆ°çš„æ•°æ®ã€‚å½“BLEæ¨¡å—æ¥æ”¶åˆ°æ•°æ®æ—¶ï¼Œ
+ * ä¼šè°ƒç”¨æ­¤å›è°ƒå‡½æ•°è¿›è¡Œç›¸åº”å¤„ç†
  *
- * @return ÎŞ·µ»ØÖµ
- * @note ´Ëº¯Êı±ØĞë±»Íâ²¿ÖĞ¶Ïº¯Êıµ÷ÓÃ£¬½¨ÒéµÄµ÷ÓÃÂ·¾¶:uart1_isr->ble6a20_callback->hal_ble_rx_callback
+ * @return æ— è¿”å›å€¼
+ * @note æ­¤å‡½æ•°å¿…é¡»è¢«å¤–éƒ¨ä¸­æ–­å‡½æ•°è°ƒç”¨ï¼Œå»ºè®®çš„è°ƒç”¨è·¯å¾„:uart1_isr->ble6a20_callback->hal_ble_rx_callback
  */
 void hal_ble_rx_callback(void)
 {
     static uint32 ret = 0;
     static uint8 fifo_get_data[BLE_MAX_RX_LEN] = { 0 }, receive_flag = 0;
-    uint32 fifo_data_count = fifo_used(&ble6a20_fifo); // ²é¿´ fifo ÊÇ·ñ´æÓĞÊı¾İ
+    uint32 fifo_data_count = fifo_used(&ble6a20_fifo); // æŸ¥çœ‹ fifo æ˜¯å¦å­˜æœ‰æ•°æ®
     uint8 data = 0;
 
-    if (fifo_data_count <= 1)
+    if (fifo_data_count == 0)
         return;
 
-    for (int i = 1; i < fifo_data_count; i++)
+    for (uint32 i = 0; i < fifo_data_count; i++)
     {
-        fifo_read_buffer(&ble6a20_fifo, &data, &i, FIFO_READ_AND_CLEAN); // ´Ó fifo ¶ÁÈ¡Êı¾İ²¢´æÈë data ±äÁ¿
+        uint32 len = 1;
+        if (fifo_read_buffer(&ble6a20_fifo, &data, &len, FIFO_READ_AND_CLEAN) != FIFO_SUCCESS || len == 0)
+        {
+            break;
+        }
 
         if (data == '@')
         {
-            // ·¢ÏÖÖ¡Í·£¬ÖØÖÃ²ÎÊı¿ªÊ¼ĞÂÒ»Ö¡Êı¾İµÄ½ÓÊÕ
+            // å‘ç°å¸§å¤´ï¼Œé‡ç½®å‚æ•°å¼€å§‹æ–°ä¸€å¸§æ•°æ®çš„æ¥æ”¶
             ret = 0;
             memset(fifo_get_data, 0, sizeof(fifo_get_data));
-            receive_flag = 1; // ½ÓÊÕ±êÖ¾Î»ÖÃÎ»
+            receive_flag = 1; // æ¥æ”¶æ ‡å¿—ä½ç½®ä½
         }
 
         if (receive_flag)
@@ -66,13 +70,13 @@ void hal_ble_rx_callback(void)
                 fifo_get_data[ret] = data;
                 ret++;
 
-                // ¼ì²éÖ¡Î²
+                // æ£€æŸ¥å¸§å°¾
                 if (data == '!')
                 {
-                    // ¼ì²éÊı¾İ³¤¶ÈÊÇ·ñ·ûºÏÔ¤ÆÚ¸ñÊ½ (@XXXXYYYY! ¹²10×Ö½Ú)
+                    // æ£€æŸ¥æ•°æ®é•¿åº¦æ˜¯å¦ç¬¦åˆé¢„æœŸæ ¼å¼ (@XXXXYYYY! å…±10å­—èŠ‚)
                     if (ret == 10 && fifo_get_data[0] == '@' && fifo_get_data[9] == '!')
                     {
-                        // ÑéÖ¤Êı¾İÊÇ·ñ¶¼ÊÇÊı×Ö×Ö·û
+                        // éªŒè¯æ•°æ®æ˜¯å¦éƒ½æ˜¯æ•°å­—å­—ç¬¦
                         bool is_valid = true;
                         for (int j = 1; j <= 8; j++) {
                             if (fifo_get_data[j] < '0' || fifo_get_data[j] > '9') {
@@ -92,12 +96,12 @@ void hal_ble_rx_callback(void)
                             else if (fifo_get_data[5] == '0')
                                 motion_state.target_y = (float)((fifo_get_data[6] - '0') * 100 + (fifo_get_data[7] - '0') * 10 + (fifo_get_data[8] - '0'));
 
-                            // ´òÓ¡½ÓÊÕµ½µÄÊı¾İ
+                            // æ‰“å°æ¥æ”¶åˆ°çš„æ•°æ®
                             printf("Received data from BLE: target_x = %.2f, target_y = %.2f\r\n",
                                 motion_state.target_x, motion_state.target_y);
                         }
                         else {
-                            // Èç¹ûÊı¾İ²»ºÏ·¨£¬Çå¿Õ»º³åÇøÖØĞÂ¿ªÊ¼
+                            // å¦‚æœæ•°æ®ä¸åˆæ³•ï¼Œæ¸…ç©ºç¼“å†²åŒºé‡æ–°å¼€å§‹
                             ret = 0;
                             fifo_clear(&ble6a20_fifo);
                             memset(fifo_get_data, 0, sizeof(fifo_get_data));
@@ -106,7 +110,7 @@ void hal_ble_rx_callback(void)
                     }
                     else
                     {
-                        // Èç¹ûÖ¡¸ñÊ½²»¶Ô£¬Çå¿Õ»º³åÇøÖØĞÂ¿ªÊ¼
+                        // å¦‚æœå¸§æ ¼å¼ä¸å¯¹ï¼Œæ¸…ç©ºç¼“å†²åŒºé‡æ–°å¼€å§‹
                         ret = 0;
                         fifo_clear(&ble6a20_fifo);
                         memset(fifo_get_data, 0, sizeof(fifo_get_data));
@@ -115,11 +119,11 @@ void hal_ble_rx_callback(void)
                 }
             }
             else {
-                // »º³åÇøÒç³ö£¬ÖØÖÃËùÓĞ²ÎÊı
+                // ç¼“å†²åŒºæº¢å‡ºï¼Œé‡ç½®æ‰€æœ‰å‚æ•°
                 ret = 0;
-                fifo_clear(&ble6a20_fifo); // Çå¿Õ fifo »º³å
+                fifo_clear(&ble6a20_fifo); // æ¸…ç©º fifo ç¼“å†²
                 memset(fifo_get_data, 0, sizeof(fifo_get_data));
-                receive_flag = 0; // Çå³ı½ÓÊÕ±êÖ¾Î»
+                receive_flag = 0; // æ¸…é™¤æ¥æ”¶æ ‡å¿—ä½
             }
         }
     }

@@ -1,4 +1,4 @@
-/* ±àÂëÆ÷·â×° */
+ï»¿/* ç¼–ç å™¨å°è£… */
 #ifndef _HAL_ENCODER_H_
 #define _HAL_ENCODER_H_
 

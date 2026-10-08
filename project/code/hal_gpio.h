@@ -1,4 +1,4 @@
-/* GPIO ·â×°£ºLED / ·äÃùÆ÷ / °´¼ü */
+ï»¿/* GPIO å°è£…ï¼šLED / èœ‚é¸£å™¨ / æŒ‰é”® */
 #ifndef _HAL_GPIO_H_
 #define _HAL_GPIO_H_
 

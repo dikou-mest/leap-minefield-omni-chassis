@@ -1,8 +1,8 @@
-/* ÈıÂÖÈ«ÏòÂÖ£¨120¶È£©Äæ/ÕıÔË¶¯Ñ§ÊµÏÖ */
+/* ä¸‰è½®å…¨å‘è½®ï¼ˆ120åº¦ï¼‰é€†/æ­£è¿åŠ¨å­¦å®ç° */
 #include "mw_kinematics.h"
 #include <math.h>
 
-// ·¶Î§: 0¡ã ~ 5¡ã, ²½½ø: 0.01¡ã, ³¤¶È: 501
+// èŒƒå›´: 0Â° ~ 5Â°, æ­¥è¿›: 0.01Â°, é•¿åº¦: 501
 const float cos_lab[501] = {
     1.000000, 1.000000, 1.000000, 1.000000, 1.000000, 1.000000, 0.999999, 0.999999, 0.999999, 0.999999,
     0.999998, 0.999998, 0.999998, 0.999997, 0.999997, 0.999997, 0.999996, 0.999996, 0.999995, 0.999995,
@@ -57,7 +57,7 @@ const float cos_lab[501] = {
     0.996195
 };
 
-// ·¶Î§: 0¡ã ~ 5¡ã, ²½½ø: 0.01¡ã, ³¤¶È: 501
+// èŒƒå›´: 0Â° ~ 5Â°, æ­¥è¿›: 0.01Â°, é•¿åº¦: 501
 const float sin_lab[501] = {
     0.000000, 0.000175, 0.000349, 0.000524, 0.000698, 0.000873, 0.001047, 0.001222, 0.001396, 0.001571,
     0.001745, 0.001920, 0.002094, 0.002269, 0.002443, 0.002618, 0.002793, 0.002967, 0.003142, 0.003316,
@@ -113,23 +113,19 @@ const float sin_lab[501] = {
 };
 
 
-// ÂÖ×ÓÅÅÁĞ£º¼ÙÉè 0 = ÓÒÇ° (0¡ã), 1 = ×óÇ° (120¡ã), 2 = ºó (240¡ã)
-// ÂÖ×Óµ½ÖÊĞÄµÄ¾àÀë£¨Õ¼Î»£¬µ¥Î»ÓëËÙ¶È±ÈÀı¶ÔÓ¦£©
+// è½®å­æ’åˆ—ï¼š0 = å·¦å‰è½® (150Â°), 1 = å³å‰è½® (30Â°), 2 = åè½® (270Â°)
+// è½¦ä½“åæ ‡ç³»ï¼šX è½´æœå‰ï¼ŒY è½´æœå·¦ï¼Œé€†æ—¶é’ˆæ—‹è½¬ä¸ºæ­£
 void kinematics_inverse_triangle_optimized(double vx, double vy, double omega,
     double L, double r, double wheel_velocity[3])
 {
-    double sqrt3 = 1.73205;
+    // wheel_0: å·¦å‰è½® (150åº¦)
+    // wheel_1: å³å‰è½® (30åº¦)
+    // wheel_2: åè½®   (270åº¦)
+    wheel_velocity[0] = -0.5f * vx + 0.8660254f * vy + L * omega;
+    wheel_velocity[1] = -0.5f * vx - 0.8660254f * vy + L * omega;
+    wheel_velocity[2] =  1.0f * vx + 0.0f        * vy + L * omega;
 
-    // v3: ºóÂÖ£¬Çı¶¯ÑØXÖá
-    wheel_velocity[2] = L * omega - 2.0 * vx / 3.0;
-
-    // v1: ×óÇ°ÂÖ (60¡ã)
-    wheel_velocity[0] = vx / 3.0 + L * omega + vy / sqrt3;
-
-    // v2: ÓÒÇ°ÂÖ (-60¡ã, ±àÂëÆ÷·´ºÅ ¡ú ÄæÔË¶¯Ñ§Êä³ö¸ºÖµ±íÊ¾Õı×ª)
-    wheel_velocity[1] = vx / 3.0 + L * omega - vy / sqrt3;
-
-    // µÈ±ÈÀıËõ·Å
+    // ç­‰æ¯”ä¾‹ç¼©æ”¾
     float max_abs = fabsf((float)wheel_velocity[0]);
     if (fabsf((float)wheel_velocity[1]) > max_abs)
         max_abs = fabsf((float)wheel_velocity[1]);
@@ -146,31 +142,31 @@ void kinematics_inverse_triangle_optimized(double vx, double vy, double omega,
 }
 
 /**
- * @brief ÍêÕûµÄÔË¶¯Ñ§Äæ½â¼ÆËãº¯Êı£¨ºÁÃ×µ¥Î»°æ±¾£©
+ * @brief å®Œæ•´çš„è¿åŠ¨å­¦é€†è§£è®¡ç®—å‡½æ•°ï¼ˆæ¯«ç±³å•ä½ç‰ˆæœ¬ï¼‰
  *
- * ¸Ãº¯ÊıÖ´ĞĞÍêÕûµÄÈıÂÖÈ«ÏòÒÆ¶¯Æ½Ì¨ÔË¶¯Ñ§Äæ½â¼ÆËã£¬°üÀ¨ËÙ¶È¼ÆËãºÍËÙ¶ÈÏŞ·ù¡£
- * Ê×ÏÈµ÷ÓÃÓÅ»¯°æ±¾¼ÆËãÈı¸öÂÖ×ÓµÄÀíÂÛËÙ¶È£¬È»ºó½øĞĞ×î´óËÙ¶ÈÏŞÖÆ´¦Àí¡£
- * ËùÓĞÊäÈë²ÎÊı¾ùÊ¹ÓÃºÁÃ×µ¥Î»ÖÆ¡£
+ * è¯¥å‡½æ•°æ‰§è¡Œå®Œæ•´çš„ä¸‰è½®å…¨å‘ç§»åŠ¨å¹³å°è¿åŠ¨å­¦é€†è§£è®¡ç®—ï¼ŒåŒ…æ‹¬é€Ÿåº¦è®¡ç®—å’Œé€Ÿåº¦é™å¹…ã€‚
+ * é¦–å…ˆè°ƒç”¨ä¼˜åŒ–ç‰ˆæœ¬è®¡ç®—ä¸‰ä¸ªè½®å­çš„ç†è®ºé€Ÿåº¦ï¼Œç„¶åè¿›è¡Œæœ€å¤§é€Ÿåº¦é™åˆ¶å¤„ç†ã€‚
+ * æ‰€æœ‰è¾“å…¥å‚æ•°å‡ä½¿ç”¨æ¯«ç±³å•ä½åˆ¶ã€‚
  *
- * @param vx »úÆ÷ÈËÏßËÙ¶ÈÔÚ X Öá·½ÏòµÄ·ÖÁ¿£¨µ¥Î»£ºmm/s£©
- * @param vy »úÆ÷ÈËÏßËÙ¶ÈÔÚ Y Öá·½ÏòµÄ·ÖÁ¿£¨µ¥Î»£ºmm/s£©
- * @param omega »úÆ÷ÈË½ÇËÙ¶È£¨µ¥Î»£ºrad/s£©
- * @param L »úÆ÷ÈËÖĞĞÄµ½¸÷ÂÖ×ÓµÄ¾àÀë£¨µ¥Î»£ºmm£©    // ´«Èëomega²ÎÊıÊ±Ê¹ÓÃ¸Ä²ÎÊı
- * @param r ÂÖ×Ó°ë¾¶£¨µ¥Î»£ºmm£©    // Çó½âÂÖ½ÇËÙ¶ÈÊ±Ê¹ÓÃ¸Ä²ÎÊı
- * @param wheel_speeds Êä³ö²ÎÊı£¬´æ´¢Èı¸öÂÖ×ÓµÄÄ¿±êËÙ¶È£¨µ¥Î»£ºmm/s£©£¬Êı×é³¤¶ÈÖÁÉÙÎª 3
- * @param max_speed ÂÖ×Ó×î´óÔÊĞíËÙ¶È£¨µ¥Î»£ºmm/s£©£¬ÓÃÓÚËÙ¶ÈÏŞ·ù
+ * @param vx æœºå™¨äººçº¿é€Ÿåº¦åœ¨ X è½´æ–¹å‘çš„åˆ†é‡ï¼ˆå•ä½ï¼šmm/sï¼‰
+ * @param vy æœºå™¨äººçº¿é€Ÿåº¦åœ¨ Y è½´æ–¹å‘çš„åˆ†é‡ï¼ˆå•ä½ï¼šmm/sï¼‰
+ * @param omega æœºå™¨äººè§’é€Ÿåº¦ï¼ˆå•ä½ï¼šrad/sï¼‰
+ * @param L æœºå™¨äººä¸­å¿ƒåˆ°å„è½®å­çš„è·ç¦»ï¼ˆå•ä½ï¼šmmï¼‰    // ä¼ å…¥omegaå‚æ•°æ—¶ä½¿ç”¨æ”¹å‚æ•°
+ * @param r è½®å­åŠå¾„ï¼ˆå•ä½ï¼šmmï¼‰    // æ±‚è§£è½®è§’é€Ÿåº¦æ—¶ä½¿ç”¨æ”¹å‚æ•°
+ * @param wheel_speeds è¾“å‡ºå‚æ•°ï¼Œå­˜å‚¨ä¸‰ä¸ªè½®å­çš„ç›®æ ‡é€Ÿåº¦ï¼ˆå•ä½ï¼šmm/sï¼‰ï¼Œæ•°ç»„é•¿åº¦è‡³å°‘ä¸º 3
+ * @param max_speed è½®å­æœ€å¤§å…è®¸é€Ÿåº¦ï¼ˆå•ä½ï¼šmm/sï¼‰ï¼Œç”¨äºé€Ÿåº¦é™å¹…
  */
 void kinematics_inverse_complete(double vx, double vy, double omega,
     double L, double r, double wheel_speeds[3],
     double max_speed)
 {
-    // Ê¹ÓÃÓÅ»¯°æ±¾¼ÆËãÔ­Ê¼ËÙ¶È
+    // ä½¿ç”¨ä¼˜åŒ–ç‰ˆæœ¬è®¡ç®—åŸå§‹é€Ÿåº¦
     kinematics_inverse_triangle_optimized(vx, vy, omega, L, r, wheel_speeds);
 
-    // ËÙ¶ÈÏŞ·ù
+    // é€Ÿåº¦é™å¹…
     for (int i = 0; i < 3; i++)
     {
-        // ÏŞ·ù
+        // é™å¹…
         if (wheel_speeds[i] > max_speed)
         {
             wheel_speeds[i] = max_speed;
@@ -183,55 +179,49 @@ void kinematics_inverse_complete(double vx, double vy, double omega,
 }
 
 /**
- * @brief ÈıÂÖÈ«ÏòÂÖÕıÔË¶¯Ñ§¼ÆËãº¯Êı
+ * @brief ä¸‰è½®å…¨å‘è½®æ­£è¿åŠ¨å­¦è®¡ç®—å‡½æ•°
  *
- * ¸ù¾İÈı¸öÂÖ×ÓµÄÏßËÙ¶È·´ÍÆ³öµ×ÅÌµÄ vx¡¢vy ºÍ omega¡£
- * ¸Ãº¯ÊıÓë kinematics_inverse_triangle_optimized µÄÂÖ×ÓË³ĞòºÍ·ûºÅÔ¼¶¨±£³ÖÒ»ÖÂ¡£
+ * æ ¹æ®ä¸‰ä¸ªè½®å­çš„çº¿é€Ÿåº¦åæ¨å‡ºåº•ç›˜çš„ vxã€vy å’Œ omegaã€‚
+ * è¯¥å‡½æ•°ä¸ kinematics_inverse_triangle_optimized çš„è½®å­é¡ºåºå’Œç¬¦å·çº¦å®šä¿æŒä¸€è‡´ã€‚
  *
- * @param wheel_speeds ÊäÈë²ÎÊı£¬Èı¸öÂÖ×ÓµÄÏßËÙ¶È£¬Ë³ĞòÓëÄæ½âÒ»ÖÂ
- * @param L »úÆ÷ÈËÖĞĞÄµ½¸÷ÂÖ×ÓµÄ¾àÀë
- * @param vx Êä³ö²ÎÊı£¬»úÆ÷ÈË X ·½ÏòÏßËÙ¶È
- * @param vy Êä³ö²ÎÊı£¬»úÆ÷ÈË Y ·½ÏòÏßËÙ¶È
- * @param omega Êä³ö²ÎÊı£¬»úÆ÷ÈË½ÇËÙ¶È£¬¿É´« NULL ±íÊ¾²»ĞèÒª
+ * @param wheel_speeds è¾“å…¥å‚æ•°ï¼Œä¸‰ä¸ªè½®å­çš„çº¿é€Ÿåº¦ï¼Œé¡ºåºä¸é€†è§£ä¸€è‡´
+ * @param L æœºå™¨äººä¸­å¿ƒåˆ°å„è½®å­çš„è·ç¦»
+ * @param vx è¾“å‡ºå‚æ•°ï¼Œæœºå™¨äºº X æ–¹å‘çº¿é€Ÿåº¦
+ * @param vy è¾“å‡ºå‚æ•°ï¼Œæœºå™¨äºº Y æ–¹å‘çº¿é€Ÿåº¦
+ * @param omega è¾“å‡ºå‚æ•°ï¼Œæœºå™¨äººè§’é€Ÿåº¦ï¼Œå¯ä¼  NULL è¡¨ç¤ºä¸éœ€è¦
  */
 void kinematics_forward_triangle_optimized(const double wheel_speeds[3],
     double L, double* vx, double* vy, double* omega)
 {
-    // ´Ó wheel[2] = vx + L¦Ø ºÍ omega ±í´ïÊ½·´½â vx
     if (omega != NULL)
         *omega = (wheel_speeds[0] + wheel_speeds[1] + wheel_speeds[2]) / (3.0 * L);
 
     if (vx != NULL)
-    {
-        if (omega != NULL)
-            *vx = wheel_speeds[2] - L * (*omega);          // vx = wheel2 - L¦Ø
-        else
-            *vx = (wheel_speeds[0] + wheel_speeds[1] + wheel_speeds[2]) / 3.0; // ±¸Ñ¡
-    }
+        *vx = (2.0 / 3.0) * wheel_speeds[2] - (1.0 / 3.0) * (wheel_speeds[0] + wheel_speeds[1]);
 
     if (vy != NULL)
-        *vy = wheel_speeds[0] - wheel_speeds[1];           // vy = wheel0 - wheel1
+        *vy = 0.57735027 * (wheel_speeds[0] - wheel_speeds[1]); // 1 / sqrt(3)
 }
 
 
 /**
- * @brief Àï³Ì¼ÆÎ»ÖÃ¸üĞÂ£¬½«»úÆ÷ÈË×ø±êÏµËÙ¶ÈĞı×ªÖÁÊÀ½ç×ø±êÏµ²¢ÀÛ¼ÓÎ»ÒÆ
+ * @brief é‡Œç¨‹è®¡ä½ç½®æ›´æ–°ï¼Œå°†æœºå™¨äººåæ ‡ç³»é€Ÿåº¦æ—‹è½¬è‡³ä¸–ç•Œåæ ‡ç³»å¹¶ç´¯åŠ ä½ç§»
  *
- * Ê¹ÓÃ¶şÎ¬Ğı×ª¾ØÕó½«»úÆ÷ÈË×ÔÉí×ø±êÏµÏÂµÄËÙ¶È (vx, vy) ÈÆº½Ïò½Ç angle
- * ×ª»»µ½ÊÀ½ç×ø±êÏµ£¬³ËÒÔÊ±¼ä dt µÃµ½¸ÃÊ±¼äÆ¬µÄÎ»ÒÆÔöÁ¿£¬ÀÛ¼Óµ½
- * motion_state.distance_x / distance_y ÖĞÊµÏÖÈ«³¡¶¨Î»¡£
+ * ä½¿ç”¨äºŒç»´æ—‹è½¬çŸ©é˜µå°†æœºå™¨äººè‡ªèº«åæ ‡ç³»ä¸‹çš„é€Ÿåº¦ (vx, vy) ç»•èˆªå‘è§’ angle
+ * è½¬æ¢åˆ°ä¸–ç•Œåæ ‡ç³»ï¼Œä¹˜ä»¥æ—¶é—´ dt å¾—åˆ°è¯¥æ—¶é—´ç‰‡çš„ä½ç§»å¢é‡ï¼Œç´¯åŠ åˆ°
+ * motion_state.distance_x / distance_y ä¸­å®ç°å…¨åœºå®šä½ã€‚
  *
- * Ğ¡½Ç¶È£¨|angle| <= 5¡ã£©Ê¹ÓÃÔ¤¼ÆËã²é±í¼ÓËÙ£¬´ó½Ç¶ÈÖ±½Óµ÷ÓÃ sinf/cosf¡£
+ * å°è§’åº¦ï¼ˆ|angle| <= 5Â°ï¼‰ä½¿ç”¨é¢„è®¡ç®—æŸ¥è¡¨åŠ é€Ÿï¼Œå¤§è§’åº¦ç›´æ¥è°ƒç”¨ sinf/cosfã€‚
  *
- * @param vx    »úÆ÷ÈË×ø±êÏµ X ÖáËÙ¶È (mm/s)£¬Ç°ÏòÎªÕı
- * @param vy    »úÆ÷ÈË×ø±êÏµ Y ÖáËÙ¶È (mm/s)£¬×óÏòÎªÕı
- * @param angle »úÆ÷ÈËº½Ïò½Ç (¶È)£¬ÊÀ½ç×ø±êÏµÏÂµÄ¾ø¶Ô³¯Ïò
- * @param dt    Ê±¼ä²½³¤ (s)£¬Í¨³£ÎªÖĞ¶ÏÖÜÆÚ 0.005s
+ * @param vx    æœºå™¨äººåæ ‡ç³» X è½´é€Ÿåº¦ (mm/s)ï¼Œå‰å‘ä¸ºæ­£
+ * @param vy    æœºå™¨äººåæ ‡ç³» Y è½´é€Ÿåº¦ (mm/s)ï¼Œå·¦å‘ä¸ºæ­£
+ * @param angle æœºå™¨äººèˆªå‘è§’ (åº¦)ï¼Œä¸–ç•Œåæ ‡ç³»ä¸‹çš„ç»å¯¹æœå‘
+ * @param dt    æ—¶é—´æ­¥é•¿ (s)ï¼Œé€šå¸¸ä¸ºä¸­æ–­å‘¨æœŸ 0.005s
  *
- * @note µ÷ÓÃÇ°ĞèÈ·±£ distance_x / distance_y ÒÑÔÚÔË¶¯Æô¶¯Ê±ÇåÁã
- * @note ±¾º¯ÊıÔÚ 5ms PIT ÖĞ¶ÏÖĞµ÷ÓÃ£¬Ğë±£³Ö¸ßĞ§
+ * @note è°ƒç”¨å‰éœ€ç¡®ä¿ distance_x / distance_y å·²åœ¨è¿åŠ¨å¯åŠ¨æ—¶æ¸…é›¶
+ * @note æœ¬å‡½æ•°åœ¨ 5ms PIT ä¸­æ–­ä¸­è°ƒç”¨ï¼Œé¡»ä¿æŒé«˜æ•ˆ
  */
- // ========== Àï³Ì¼Æ¸üĞÂ£º»úÆ÷ÈËËÙ¶È ¡ú ÊÀ½çÎ»ÒÆ ==========
+ // ========== é‡Œç¨‹è®¡æ›´æ–°ï¼šæœºå™¨äººé€Ÿåº¦ â†’ ä¸–ç•Œä½ç§» ==========
 void kinematics_odometry_update(double vx, double vy, double angle, float dt)
 {
     float cos_a, sin_a;
@@ -249,15 +239,15 @@ void kinematics_odometry_update(double vx, double vy, double angle, float dt)
         sin_a = sinf(rad);
     }
 
-    // º½Ïò½Ç¦×Ë³Ê±ÕëÎªÕı£¨ÍÓÂİÒÇÕı·½Ïò£©£¬Y+Îª³µÍ·£¬X+ÎªÓÒ²à
-    motion_state.distance_x -= (vx * cos_a + vy * sin_a) * dt;
-    motion_state.distance_y += (-vx * sin_a + vy * cos_a) * dt;
+    // æ ‡å‡†å¹³ç§»ä¸èˆªå‘æ—‹è½¬å˜æ¢ (X+ å‰å‘, Y+ å·¦å‘, èˆªå‘è§’é€†æ—¶é’ˆä¸ºæ­£)
+    motion_state.distance_x += (vx * cos_a - vy * sin_a) * dt;
+    motion_state.distance_y += (vx * sin_a + vy * cos_a) * dt;
 }
 
 
 void kinematics_overall_speed_limit(double vx, double vy)
 {
-    // ========== µÈ±ÈÀıËõ·Å£¬È·±£×ÜËÙ¶È²»³¬¹ı OVERALL_MAX_SPEED ==========
+    // ========== ç­‰æ¯”ä¾‹ç¼©æ”¾ï¼Œç¡®ä¿æ€»é€Ÿåº¦ä¸è¶…è¿‡ OVERALL_MAX_SPEED ==========
     float speed_mag = sqrtf(vx * vx + vy * vy);
     if (speed_mag > OVERALL_MAX_SPEED)
     {
@@ -270,5 +260,5 @@ void kinematics_overall_speed_limit(double vx, double vy)
         motion_state.target_vx = vx;
         motion_state.target_vy = vy;
     }
-    printf("vx:%.2f ,vy:%.2f overall speed limit: vx=%.2f, vy=%.2f\r\n", vx, vy, motion_state.target_vx, motion_state.target_vy);
+    // printf("vx:%.2f ,vy:%.2f overall speed limit: vx=%.2f, vy=%.2f\r\n", vx, vy, motion_state.target_vx, motion_state.target_vy);
 }

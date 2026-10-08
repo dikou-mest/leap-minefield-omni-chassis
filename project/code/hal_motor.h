@@ -1,11 +1,11 @@
-/* µç»ú¿ØÖÆ·â×°£¨PWM£© */
+ï»¿/* ç”µæœºæ§åˆ¶å°è£…ï¼ˆPWMï¼‰ */
 #ifndef _HAL_MOTOR_H_
 #define _HAL_MOTOR_H_
 
 #include "common_typedef.h"
 
 void hal_motor_init(void);
-void hal_motor_set_duty_left(int32 duty);   // duty ·¶Î§ -10000..10000
+void hal_motor_set_duty_left(int32 duty);   // duty èŒƒå›´ -10000..10000
 void hal_motor_set_duty_right(int32 duty);
 void hal_motor_set_duty_back(int32 duty);
 

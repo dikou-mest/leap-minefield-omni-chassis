@@ -1,4 +1,4 @@
-/* ADC ��װʵ�֣�ʹ�� zf_driver_adc */
+﻿/* ADC 封装实现，使用 zf_driver_adc */
 #include "hal_adc.h"
 
 void hal_adc_init(void)

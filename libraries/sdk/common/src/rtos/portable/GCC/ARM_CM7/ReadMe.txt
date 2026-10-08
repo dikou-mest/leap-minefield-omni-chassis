@@ -1,4 +1,4 @@
-There are two options for running FreeRTOS on ARM Cortex-M7 microcontrollers.
+﻿There are two options for running FreeRTOS on ARM Cortex-M7 microcontrollers.
 The best option depends on the revision of the ARM Cortex-M7 core in use.  The
 revision is specified by an 'r' number, and a 'p' number, so will look something
 like 'r0p1'.  Check the documentation for the microcontroller in use to find the 

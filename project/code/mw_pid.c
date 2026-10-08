@@ -1,10 +1,10 @@
-// filepath: middle_pid.c
-// ÖĞ²ã PID ËÙ¶È¿ØÖÆÆ÷ÊµÏÖ
+ï»¿// filepath: middle_pid.c
+// ä¸­å±‚ PID é€Ÿåº¦æ§åˆ¶å™¨å®ç°
 
 #include "mw_pid.h"
 #include <math.h>
 
-// ================================ PID ³õÊ¼»¯ ================================
+// ================================ PID åˆå§‹åŒ– ================================
 void pid_init(pid_controller_t* pid, float kp, float ki, float kd, float output_max, float output_min)
 {
     if (pid == NULL)
@@ -29,7 +29,7 @@ void pid_init(pid_controller_t* pid, float kp, float ki, float kd, float output_
     pid->output_min = output_min;
 }
 
-// ================================ PID ¸üĞÂ¼ÆËã ================================
+// ================================ PID æ›´æ–°è®¡ç®— ================================
 float pid_update(pid_controller_t* pid, float target, float current)
 {
     if (pid == NULL)
@@ -39,15 +39,15 @@ float pid_update(pid_controller_t* pid, float target, float current)
 
     pid->target = target;
     pid->current = current;
-    // ¼ÆËãÎó²î
+    // è®¡ç®—è¯¯å·®
     pid->error = pid->target - pid->current;
-    // P (±ÈÀı) Ïî
+    // P (æ¯”ä¾‹) é¡¹
     float p_out = pid->kp * pid->error;
-    // I (»ı·Ö) Ïî - ÀÛ»ıÎó²î
+    // I (ç§¯åˆ†) é¡¹ - ç´¯ç§¯è¯¯å·®
     pid->error_sum += pid->error;
 
-    // ·ÀÖ¹»ı·Ö±¥ºÍ (¿¹»ı·Ö±¥ºÍ)
-    float i_limit = 20.0f; // Ö»ÓĞ½Ç¶È»·ÓÃµ½ÁËki£¬Ê¹ÓÃÖ÷Òª×÷ÓÃ¶ÔÏóÊÇ½Ç¶È»·(ÆäÊµ¾ÍÊÇÀÁµÃÔÙÔÚ½á¹¹ÌåÀïÃæ¼ÓÒ»¸öi_limit²ÎÊıÁË)
+    // é˜²æ­¢ç§¯åˆ†é¥±å’Œ (æŠ—ç§¯åˆ†é¥±å’Œ)
+    float i_limit = 20.0f; // åªæœ‰è§’åº¦ç¯ç”¨åˆ°äº†kiï¼Œä½¿ç”¨ä¸»è¦ä½œç”¨å¯¹è±¡æ˜¯è§’åº¦ç¯(å…¶å®å°±æ˜¯æ‡’å¾—å†åœ¨ç»“æ„ä½“é‡Œé¢åŠ ä¸€ä¸ªi_limitå‚æ•°äº†)
     if (pid->error_sum > i_limit)
     {
         pid->error_sum = i_limit;
@@ -59,16 +59,16 @@ float pid_update(pid_controller_t* pid, float target, float current)
 
     float i_out = pid->ki * pid->error_sum;
 
-    // D (Î¢·Ö) Ïî - Îó²î±ä»¯ÂÊ
+    // D (å¾®åˆ†) é¡¹ - è¯¯å·®å˜åŒ–ç‡
     float error_rate = pid->error - pid->error_prev;
     float d_out = pid->kd * error_rate;
 
     pid->error_prev = pid->error;
 
-    // ¼ÆËã×ÜÊä³ö
+    // è®¡ç®—æ€»è¾“å‡º
     pid->output = p_out + i_out + d_out;
 
-    // Êä³öÏŞ·ù
+    // è¾“å‡ºé™å¹…
     if (pid->output > pid->output_max)
     {
         pid->output = pid->output_max;
@@ -91,27 +91,27 @@ float pid_update_incremental(pid_controller_t* pid, float target, float current)
     pid->target = target;
     pid->current = current;
 
-    // ¼ÆËãÎó²î
+    // è®¡ç®—è¯¯å·®
     pid->error = pid->target - pid->current;
 
-    // P (±ÈÀı) Ïî
+    // P (æ¯”ä¾‹) é¡¹
     float p_out = pid->kp * (pid->error - pid->error_prev);
 
-    // I (»ı·Ö) Ïî - ÀÛ»ıÎó²î
+    // I (ç§¯åˆ†) é¡¹ - ç´¯ç§¯è¯¯å·®
     float i_out = pid->ki * pid->error;
 
-    // D (Î¢·Ö) Ïî - Îó²î±ä»¯ÂÊ
+    // D (å¾®åˆ†) é¡¹ - è¯¯å·®å˜åŒ–ç‡
     float error_rate = pid->error - 2 * pid->error_prev + pid->error_prev_prev;
     float d_out = pid->kd * error_rate;
 
-    // ¸³ÖµÎó²î
+    // èµ‹å€¼è¯¯å·®
     pid->error_prev_prev = pid->error_prev;
     pid->error_prev = pid->error;
 
-    // ¼ÆËã×ÜÊä³ö
+    // è®¡ç®—æ€»è¾“å‡º
     pid->output = p_out + i_out + d_out;
 
-    // Êä³öÏŞ·ù
+    // è¾“å‡ºé™å¹…
     if (pid->output > pid->output_max)
     {
         pid->output = pid->output_max;
@@ -124,7 +124,7 @@ float pid_update_incremental(pid_controller_t* pid, float target, float current)
     return pid->output;
 }
 
-// ================================ »ñÈ¡ PID Êä³ö ================================
+// ================================ è·å– PID è¾“å‡º ================================
 float pid_get_output(pid_controller_t* pid)
 {
     if (pid == NULL)
@@ -134,10 +134,10 @@ float pid_get_output(pid_controller_t* pid)
     return pid->output;
 }
 
-// ================================ ÖØÖÃ PID ================================
+// ================================ é‡ç½® PID ================================
 void pid_reset(pid_controller_t* pid)
 {
-    // ÓïÑÔ: ÖĞÎÄ
+    // è¯­è¨€: ä¸­æ–‡
     if (pid == NULL)
     {
         return;
@@ -149,7 +149,7 @@ void pid_reset(pid_controller_t* pid)
     pid->output = 0.0f;
 }
 
-// ================================ ÉèÖÃ PID ²ÎÊı ================================
+// ================================ è®¾ç½® PID å‚æ•° ================================
 void pid_set_params(pid_controller_t* pid, float kp, float ki, float kd)
 {
     if (pid == NULL)

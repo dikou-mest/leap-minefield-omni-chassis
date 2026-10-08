@@ -1,4 +1,4 @@
-/* IPS114 ��ʾ��װ - HAL �� */
+﻿/* IPS114 显示封装 - HAL 层 */
 #ifndef _HAL_DISPLAY_H_
 #define _HAL_DISPLAY_H_
 

@@ -4,8 +4,9 @@
 #include "common_typedef.h"
 
 
-// º¯ÊýÉùÃ÷
+// å‡½æ•°å£°æ˜Ž
 void queue_init(queue_t* queue);
+void queue_clear(queue_t* queue);
 void queue_write(queue_t* queue, float data);
 float queue_read(queue_t* queue);
 float queue_write_read(queue_t* queue, float data);

@@ -1,23 +1,23 @@
-// filepath: mw_motion.h
-// Ó¦ÓÃ²ãÔË¶¯¿ØÖÆÄ£¿é - ¼¯³É CAN¡¢ÔË¶¯Ñ§¡¢PID ºÍµç»úÇý¶¯
+ï»¿// filepath: mw_motion.h
+// åº”ç”¨å±‚è¿åŠ¨æŽ§åˆ¶æ¨¡å— - é›†æˆ CANã€è¿åŠ¨å­¦ã€PID å’Œç”µæœºé©±åŠ¨
 
 #ifndef __MW_MOTION_H__
 #define __MW_MOTION_H__
 
 #include "common_typedef.h"
 
-// ================================ º¯ÊýÉùÃ÷ ================================
+// ================================ å‡½æ•°å£°æ˜Ž ================================
 
-// ³õÊ¼»¯ÔË¶¯¿ØÖÆÄ£¿é
+// åˆå§‹åŒ–è¿åŠ¨æŽ§åˆ¶æ¨¡å—
 void mw_motion_init(void);
 
-// ½ô¼±Í£Ö¹
+// ç´§æ€¥åœæ­¢
 void mw_motion_emergency_stop(void);
 
-// »ñÈ¡ÂÖ×ÓËÙ¶È (´Ó±àÂëÆ÷¶ÁÈ¡)
+// èŽ·å–è½®å­é€Ÿåº¦ (ä»Žç¼–ç å™¨è¯»å–)
 void mw_motion_update_wheel_speed(void);
 
-// ÔË¶¯¿ØÖÆ
+// è¿åŠ¨æŽ§åˆ¶
 void mw_motion_inertial_navigation(void);
 
 #endif // __mw_MOTION_H__

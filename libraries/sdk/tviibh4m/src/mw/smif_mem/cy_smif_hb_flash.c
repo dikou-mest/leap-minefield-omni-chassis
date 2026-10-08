@@ -1,4 +1,4 @@
-/* cy_smif_hb_flash.c - Source Code for Cypress's Low Level Driver */
+﻿/* cy_smif_hb_flash.c - Source Code for Cypress's Low Level Driver */
 
 #ifdef __cplusplus
  extern "C" {

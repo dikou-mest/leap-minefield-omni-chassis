@@ -1,5 +1,5 @@
-// filepath: middle_pid.h
-// �в� PID �ٶȿ����� - �ջ��ٶȷ�������
+﻿// filepath: middle_pid.h
+// 中层 PID 速度控制器 - 闭环速度反馈控制
 
 #ifndef __MW_KINEMATICS_H__
 #define __MW_KINEMATICS_H__
