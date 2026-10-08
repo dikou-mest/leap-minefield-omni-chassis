@@ -1,0 +1,83 @@
+# ============================================================
+#  car_v1.0 CYT4BB 三轮全向智能小车控制系统 — Git 忽略规则
+#  目标：只提交源码、文档与核心工程配置，忽略编译产物与临时文件
+# ============================================================
+
+# ---------- IAR 编译输出与中间文件 ----------
+# 覆盖根目录及子目录下的 Debug/Release 输出目录
+Debug/
+Debug_m7_0/
+Debug_m7_1/
+Debug_m4/
+Debug_m0/
+Release/
+Release_m7_0/
+Release_m7_1/
+Release_m4/
+Release_m0/
+
+**/Obj/
+**/List/
+**/Exe/
+**/BrowseInfo/
+**/C-STAT/
+
+# 编译目标产物与静态分析数据库
+*.out
+*.hex
+*.sim
+*.bin
+*.elf
+*.srec
+*.db
+
+# IAR 依赖与分析中间文件
+*.pbi
+*.pbi.xcl
+*.xcl
+*.dep
+
+# ---------- IAR 用户临时文件与调试状态 ----------
+**/settings/
+*.crun
+*.dbgdt
+*.reggroups
+*.ps1
+*.wsdt
+*.wspos
+*.dni
+*.dnx
+*.browse
+
+# ---------- IAR 工程自动备份文件 ----------
+**/project_config/Backup*
+**/Backup of *
+**/Backup (*) of *
+
+# ---------- 通用备份 / 临时 / 交换文件 ----------
+*~
+*.bak
+*.orig
+*.rej
+*.swp
+*.swo
+*.tmp
+
+# ---------- 编辑器与 IDE 个人配置 ----------
+.idea/
+.vs/
+*.uvguix.*
+*.uvoptx
+*.atsuo
+
+# ---------- Python 临时文件（上位机/脚本调试） ----------
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+
+# ---------- 操作系统生成文件 ----------
+Thumbs.db
+ehthumbs.db
+Desktop.ini
+.DS_Store
