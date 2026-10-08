@@ -1,0 +1,477 @@
+# CYT4BB 三轮全向智能小车系统性审查缺陷清单与修复方案指南
+# 日期: 2026-10-08
+# 状态: 待修复
+
+================================================================================
+目录
+================================================================================
+一、P0 级别：致命与严重缺陷（导致失控、死机或算法完全失效）
+  1. hal_ble_rx_callback 栈缓冲区严重溢出踩踏
+  2. overall_pid X 轴与 Y 轴混用同一 PID 控制器实例，造成交叉严重污染
+  3. 运动学正逆解公式矛盾、系数失配及里程计符号错误
+  4. 闭环轮速环与自转角速度补偿相互对抗（内耗锁死）
+  5. 角度环 PID 输出与逆运动学输入量纲（单位）严重不匹配
+
+二、P1 级别：高风险逻辑隐患（通信、驱动及调度异常）
+  6. 5ms 高频 PIT 定时中断内执行无条件阻塞式 printf
+  7. CAN 延迟队列在通信超时重连后死锁/失效
+  8. 底层电机驱动函数异常重写中间层状态变量 motor_duty_x
+  9. Flash 存储缺乏有效性标识（Magic Number），上电误读全 FF 引起失控
+  10. 电池欠压保护进入 SYS_STATE_ERROR 后死锁无恢复路径
+  11. 惯导定点巡航未作世界坐标到车体坐标的逆旋转投影变换
+  12. 角度环死区直接清零全局角度变量造成状态闪烁
+
+三、P2 级别：中低风险与代码规范问题
+  13. sprintf 栈缓冲区溢出风险
+  14. Bluetooth_Printf 盲发 100 字节，泄漏栈内存未初始化乱码
+  15. overall_pid_test 发送未初始化的内存数据
+  16. TFT180 屏幕初始化误调 IPS200 清屏
+  17. 屏幕调参按键短按缺失边沿检测
+  18. 中断共享变量缺少 volatile 修饰符
+  19. 卡尔曼滤波协方差 P 在长时间运动状态下单向累加发散
+  20. app_config.h 引脚与通道定义注释严重互反
+
+================================================================================
+一、P0 级别：致命与严重缺陷
+================================================================================
+
+--------------------------------------------------------------------------------
+1. hal_ble_rx_callback 栈缓冲区严重溢出踩踏
+--------------------------------------------------------------------------------
+【文件位置】
+  project/code/hal_ble.c:50-52
+
+【缺陷现象与底层机理】
+  代码片段：
+  ```c
+  for (int i = 1; i < fifo_data_count; i++) {
+      fifo_read_buffer(&ble6a20_fifo, &data, &i, FIFO_READ_AND_CLEAN);
+  ```
+  底层逐字节读取函数 `fifo_read_buffer` 的第三个参数类型是 `uint32 *length`（期望读取的字节数）。
+  此处传入的是循环变量的地址 `&i`，而接收缓冲区地址仅为一个单字节的 `uint8 data`。
+  当 `i >= 2` 时，该函数会向单字节的 `&data` 连续写入 2、3... 字节，直接踩踏破坏函数调用栈。
+  此外，`fifo_read_buffer` 内部会修改 `*length`（写入实际读取长度），反向破坏循环自增变量 `i`，导致循环跳跃甚至死循环。
+
+【修复方案】
+  定义显式的读取长度临时变量，在单字节循环读取时确保读取长度固定为 1；或改为一次性大缓冲区整块读取：
+  ```c
+  // 修复方式 A：维持逐字节读取，但使用独立长度指针
+  for (uint32_t i = 0; i < fifo_data_count; i++) {
+      uint32_t len = 1;
+      if (fifo_read_buffer(&ble6a20_fifo, &data, &len, FIFO_READ_AND_CLEAN) == 0 || len == 0) {
+          break;
+      }
+      // 帧解析状态机处理 data...
+  }
+
+  // 修复方式 B（推荐）：一次性读取到连续缓冲池，再进行解包
+  uint8_t rx_raw[128];
+  uint32_t actual_len = sizeof(rx_raw);
+  fifo_read_buffer(&ble6a20_fifo, rx_raw, &actual_len, FIFO_READ_AND_CLEAN);
+  for (uint32_t i = 0; i < actual_len; i++) {
+      uint8_t b = rx_raw[i];
+      // 帧解析处理...
+  }
+  ```
+
+--------------------------------------------------------------------------------
+2. overall_pid X 轴与 Y 轴混用同一 PID 控制器实例，造成交叉严重污染
+--------------------------------------------------------------------------------
+【文件位置】
+  project/code/mw_interrupt.c:74-76
+
+【缺陷现象与底层机理】
+  代码片段：
+  ```c
+  vx = pid_update(&overall_pid, motion_state.target_x, 0);
+  vy = pid_update(&overall_pid, motion_state.target_y, 0);
+  ```
+  `overall_pid` 是同一个全局结构体实例。
+  在 15ms 速度/位置环中，计算 Y 轴时 `overall_pid->error_prev` 保存的实际上是刚刚计算完的 X 轴误差！
+  导致 Y 轴的微分项实际变为了 `Kd * (err_y - err_x)`；且积分项 `error_sum` 将 X 轴和 Y 轴的偏差直接混合累加。
+  正交的两轴状态产生不可控的交叉耦合，位置闭环必然产生严重震荡与发散。
+
+【修复方案】
+  在 `common_typedef.h` 或 `app_system.h` 中将 `overall_pid` 拆分为独立的 X 轴和 Y 轴控制器：
+  1. 声明独立实例：
+     ```c
+     extern pid_t overall_pid_x;
+     extern pid_t overall_pid_y;
+     ```
+  2. 在 `app_system_init()` 中分别初始化两轴 PID：
+     ```c
+     pid_init(&overall_pid_x, OVERALL_KP, OVERALL_KI, OVERALL_KD, OVERALL_MAX_OUT, OVERALL_MAX_I);
+     pid_init(&overall_pid_y, OVERALL_KP, OVERALL_KI, OVERALL_KD, OVERALL_MAX_OUT, OVERALL_MAX_I);
+     ```
+  3. 在 `mw_interrupt.c` 中独立调用：
+     ```c
+     vx = pid_update(&overall_pid_x, motion_state.target_x, 0);
+     vy = pid_update(&overall_pid_y, motion_state.target_y, 0);
+     ```
+
+--------------------------------------------------------------------------------
+3. 运动学正逆解公式矛盾、系数失配及里程计符号错误
+--------------------------------------------------------------------------------
+【文件位置】
+  project/code/mw_kinematics.c:124-130
+  project/code/mw_kinematics.c:207-213
+  project/code/mw_kinematics.c:253
+
+【缺陷现象与底层机理】
+  1. 正逆解数学模型矛盾：
+     - 逆运动学（三角形底盘，前左 L、前右 R、后轮 B）：
+       后轮线速度：`wheel_velocity[2] = L * omega - 2.0 * vx / 3.0`（后轮速度与 Vx 比例为 -2/3）。
+     - 正运动学：
+       `*vx = wheel_speeds[2] - L * (*omega)`（注释写着按 Vw2 = Vx + L*omega 反解）。
+       若按此反解，算出的 Vx 与设定值不仅比例为 2/3，**而且符号是相反的**！
+  2. 打补丁导致复合航向角解算彻底算错：
+     为了掩盖上述正解反向问题，代码在 `kinematics_odometry_update`（253行）中人为添加了负号：
+     ```c
+     motion_state.distance_x -= (vx * cos_a + vy * sin_a) * dt;
+     ```
+     这样虽然在航向角为 0 时掩盖了 Vx 的反向问题，但在车身存在航向角 θ ≠ 0 时，将 `vy * sin_a` 项也强制取反，导致斜向运动或旋转时里程计累计坐标产生相反方向的剧烈漂移。
+  3. Y 轴正解投影系数遗漏：
+     `*vy = wheel_speeds[0] - wheel_speeds[1]`，缺少了几何投影因子 (√3)/2，导致估算的 Vy 偏大约 15.5%。
+
+【修复方案】
+  统一建立标准三轮全向轮运动学模型（车体 X 轴朝前，Y 轴朝左，三轮夹角互为 120°，后轮垂直于 X 轴，安装半径 L）：
+  1. 逆运动学标准方程：
+     ```c
+     // wheel_0: 左前轮 (150度)
+     // wheel_1: 右前轮 (30度)
+     // wheel_2: 后轮   (270度)
+     wheel_velocity[0] = -0.5f * vx + 0.8660254f * vy + L * omega;
+     wheel_velocity[1] = -0.5f * vx - 0.8660254f * vy + L * omega;
+     wheel_velocity[2] =  1.0f * vx + 0.0f        * vy + L * omega;
+     ```
+  2. 正运动学标准方程（由伪逆矩阵严格导出）：
+     ```c
+     *vx    = (2.0f / 3.0f) * wheel_speeds[2] - (1.0f / 3.0f) * (wheel_speeds[0] + wheel_speeds[1]);
+     *vy    = (0.57735027f) * (wheel_speeds[0] - wheel_speeds[1]); // 1 / sqrt(3)
+     *omega = (wheel_speeds[0] + wheel_speeds[1] + wheel_speeds[2]) / (3.0f * L);
+     ```
+  3. 里程计积分恢复标准旋转变换：
+     ```c
+     // 移除 -= 负号，恢复标准平移变换
+     motion_state.distance_x += (vx * cos_a - vy * sin_a) * dt;
+     motion_state.distance_y += (vx * sin_a + vy * cos_a) * dt;
+     ```
+
+--------------------------------------------------------------------------------
+4. 闭环轮速环与自转角速度补偿相互对抗（内耗锁死）
+--------------------------------------------------------------------------------
+【文件位置】
+  project/code/mw_interrupt.c:98-131
+
+【缺陷现象与底层机理】
+  在 10ms 中断中，代码将平移速度逆解给 `wheel_tar_l/r/b`，将角速度逆解给 `wheel_angle2tar_l/r/b`；
+  但是在 5ms 轮速 PID 中：
+  - 传入 PID 的目标值仅仅是平移速度：`pid_update(&wheel_pid_l, wheel_tar_l, wheel_spd_l)`；
+  - 自转补偿仅作为开环前馈 `angle_l` 叠加在输出占空比上。
+  【严重后果】：编码器采样的真实轮速 `wheel_spd_l` 必然包含自转产生的分量。但轮速 PID 的设定目标仅仅是平移速度，PID 控制器会将自转产生的真实转速视为“外部超调干扰”，产生反向输出强行抑制自转，导致角度环与速度环产生剧烈的闭环对抗与电机抖动。
+
+【修复方案】
+  将自转角速度分量与平移速度分量在进入轮速 PID 前**直接合成为各轮的总目标速度**：
+  ```c
+  // 1. 合成各单轮的物理闭环目标速度
+  float target_spd_l = wheel_tar_l + wheel_angle2tar_l;
+  float target_spd_r = wheel_tar_r + wheel_angle2tar_r;
+  float target_spd_b = wheel_tar_b + wheel_angle2tar_b;
+
+  // 2. 轮速 PID 闭环追踪合成后的总目标
+  duty_l = pid_update(&wheel_pid_l, target_spd_l, wheel_spd_l);
+  duty_r = pid_update(&wheel_pid_r, target_spd_r, wheel_spd_r);
+  duty_b = pid_update(&wheel_pid_b, target_spd_b, wheel_spd_b);
+
+  // 3. 移除外层多余的 angle_l/r/b 裸开环叠加
+  hal_motor_set_duty_left((int32_t)duty_l);
+  hal_motor_set_duty_right((int32_t)duty_r);
+  hal_motor_set_duty_back((int32_t)duty_b);
+  ```
+
+--------------------------------------------------------------------------------
+5. 角度环 PID 输出与逆运动学输入量纲（单位）严重不匹配
+--------------------------------------------------------------------------------
+【文件位置】
+  project/code/mw_interrupt.c:88-98
+
+【缺陷现象与底层机理】
+  - `attitude_update_quat_yaw_integrate_optimized` 输出的角度为角度制（deg，°）；
+  - `angle_pid` 计算得到的 `angle_output` 也是基于角度偏差的输出，直接赋给了 `motion_state.target_omega`；
+  - 但逆解函数 `kinematics_inverse_triangle_optimized` 中是将 `L * omega`（L=140.0mm）直接作为线速度计算，其物理定义要求 `omega` 必须为弧度制（rad/s）；
+  - 若角度偏差 10°，PID 输出约 18，代入 `L * omega = 140 * 18 = 2520 mm/s`，直接超过单轮物理极限 2000 mm/s，导致纠偏瞬间电机打满抖动。
+
+【修复方案】
+  统一量纲为国际单位制（SI）：
+  1. 角度环输出转换为角速度（rad/s），并设置物理硬限幅（如 ±3.0 ~ 5.0 rad/s）：
+     ```c
+     float angle_err = target_angle - current_angle;
+     // 限制在 -180 ~ 180 度以内
+     while (angle_err > 180.0f) angle_err -= 360.0f;
+     while (angle_err < -180.0f) angle_err += 360.0f;
+
+     // 角度环计算期望角速度 (rad/s)
+     float target_omega_rad = pid_update(&angle_pid, angle_err, 0);
+     // 限幅保护
+     if (target_omega_rad > MAX_ROTATION_RAD_S) target_omega_rad = MAX_ROTATION_RAD_S;
+     if (target_omega_rad < -MAX_ROTATION_RAD_S) target_omega_rad = -MAX_ROTATION_RAD_S;
+
+     motion_state.target_omega = target_omega_rad;
+     ```
+
+
+================================================================================
+二、P1 级别：高风险逻辑隐患
+================================================================================
+
+--------------------------------------------------------------------------------
+6. 5ms 高频 PIT 定时中断内执行无条件阻塞式 printf
+--------------------------------------------------------------------------------
+【文件位置】
+  project/code/mw_interrupt.c:91, 102, 109
+  project/code/mw_kinematics.c:273
+
+【缺陷现象与底层机理】
+  高频定时器中断（5ms）中包含多个未加宏屏蔽的 `printf`。
+  在 115200 波特率下，每打印 1 个字符约需 87us，打印 40 个字符耗时 3.5ms。
+  连续多次打印导致中断执行耗时直接超过 5ms 周期本身，触发严重的中断嵌套或节拍丢失。
+
+【修复方案】
+  将毫秒级中断内部的所有 `printf` 彻底移除，或使用全局标志位移至主循环（cm7_0/cm7_1 线程）的低频（如 100ms）任务中异步输出：
+  ```c
+  #if DEBUG_FLAG
+  // 仅在显式开启调试宏时编译，且必须置于非高频中断中
+  #endif
+  ```
+
+--------------------------------------------------------------------------------
+7. CAN 延迟队列在通信超时重连后死锁/失效
+--------------------------------------------------------------------------------
+【文件位置】
+  project/code/mw_interrupt.c:147-161
+
+【缺陷现象与底层机理】
+  `count_1ms` 是函数内的静态变量 `static uint64_t count_1ms = 0;`。
+  当通信异常或断开导致 `can_receive` 被置 0 后，`count_1ms` 从未被清零，且队列中积压的旧数据未被清除。
+  通信恢复时，`count_1ms` 仍然保持 ≥ 400，导致队列立即出队甚至读出过期的陈旧坐标，400ms 平滑延迟机制彻底失效。
+
+【修复方案】
+  在通信超时处理分支中，重置计时器并清空队列：
+  ```c
+  if (can_receive == 0) {
+      count_1ms = 0;
+      queue_clear(&delay_queue);
+  }
+  ```
+
+--------------------------------------------------------------------------------
+8. 底层电机驱动函数异常重写中间层状态变量 motor_duty_x
+--------------------------------------------------------------------------------
+【文件位置】
+  project/code/hal_motor.c:57-64, 89-96, 119-126
+
+【缺陷现象与底层机理】
+  传入 `hal_motor_set_duty_left(duty)` 的是包含前馈和角度环的总合成值。
+  驱动层内部若检测到 `duty >= 10000`，竟然直接将中间层增量累加值 `motion_state.motor_duty_l` 强行覆盖为 ±10000。
+  破坏了增量式 PID 的内部连续性积分状态，引起占空比突变飞车。
+
+【修复方案】
+  删除驱动层函数内部所有对 `motion_state.motor_duty_x` 的写操作。
+  驱动层只负责局部限幅并将值写入硬件 PWM 寄存器：
+  ```c
+  void hal_motor_set_duty_left(int32_t duty) {
+      if (duty > 10000) duty = 10000;
+      if (duty < -10000) duty = -10000;
+      // 仅操作底层硬件 PWM 寄存器，禁止修改 motion_state
+      ...
+  }
+  ```
+
+--------------------------------------------------------------------------------
+9. Flash 存储缺乏有效性标识（Magic Number），上电误读全 FF 引起失控
+--------------------------------------------------------------------------------
+【文件位置】
+  project/code/hal_flash.c:88-128
+
+【缺陷现象与底层机理】
+  新芯片或擦除后的 Flash 扇区数据全为 `0xFFFFFFFF`。
+  `hal_read_flag_from_flash()` 读取到 0xFFFFFFFF 时判定为真（非零）。
+  随后 `hal_read_data_from_flash()` 将全 0xFF 强制转换为 float 恢复 PID，导致所有 PID 系数变为极大浮点数，上电即失控。
+
+【修复方案】
+  引入版本魔数校验头：
+  ```c
+  #define FLASH_MAGIC_KEY  0x5A5A2026
+
+  typedef struct {
+      uint32_t magic_key;
+      float pid_params[...];
+  } flash_storage_t;
+
+  // 读取时校验：
+  if (storage.magic_key != FLASH_MAGIC_KEY) {
+      // 魔数不匹配，加载默认出厂配置并重写 Flash
+      load_default_pid_params();
+      hal_write_data_to_flash();
+  }
+  ```
+
+--------------------------------------------------------------------------------
+10. 电池欠压保护进入 SYS_STATE_ERROR 后死锁无恢复路径
+--------------------------------------------------------------------------------
+【文件位置】
+  project/code/app_system.c:286-288, 397-405
+
+【缺陷现象与底层机理】
+  状态机中 `SYS_STATE_ERROR` 没有任何状态迁出逻辑，且 ADC 欠压检测缺少防抖滤波与回差判断。
+  若因大动态起步瞬间母线电压瞬时跌落低于 14.8V，系统将立刻永久死锁在停机状态，无法通过按键恢复。
+
+【修复方案】
+  1. 欠压检测增加软件滤波防抖（连续 200ms 低于 14.8V 才触发报警）；
+  2. 增加恢复迟滞（回升到 15.2V 以上）与人工确认机制：
+     ```c
+     if (system_state == SYS_STATE_ERROR) {
+         if (battery_voltage > 15.2f && key_get_state(KEY_1) == KEY_SHORT_PRESS) {
+             system_state = SYS_STATE_STOP; // 允许人工复位退出错误
+         }
+     }
+     ```
+
+--------------------------------------------------------------------------------
+11. 惯导定点巡航未作世界坐标到车体坐标的逆旋转投影变换
+--------------------------------------------------------------------------------
+【文件位置】
+  project/code/mw_motion.c:158-160
+  project/code/mw_interrupt.c:75-105
+
+【缺陷现象与底层机理】
+  航点误差 `error_x, error_y` 是世界绝对坐标系下的偏差，`overall_pid` 计算出的速度向量也处于世界系。
+  但代码未经过 -θ 逆旋转变换，直接将世界系速度当做车体本体系 Vx, Vy 传入底盘逆解。
+  只要小车航向角不为 0°，小车的运动方向将与目标航点完全跑偏。
+
+【修复方案】
+  在送入全向轮逆解前，将世界系目标速度向量投影到车体坐标系：
+  ```c
+  float rad = -motion_state.current_angle * (3.14159265f / 180.0f);
+  float body_vx = world_vx * cosf(rad) - world_vy * sinf(rad);
+  float body_vy = world_vx * sinf(rad) + world_vy * cosf(rad);
+
+  kinematics_inverse_triangle_optimized(body_vx, body_vy, motion_state.target_omega, wheel_tar);
+  ```
+
+--------------------------------------------------------------------------------
+12. 角度环死区直接清零全局角度变量造成状态闪烁
+--------------------------------------------------------------------------------
+【文件位置】
+  project/code/mw_interrupt.c:84-87
+
+【缺陷现象与底层机理】
+  代码片段：
+  ```c
+  if (fabsf(motion_state.current_angle) < ANGLE_DEAD_ZONE) {
+      motion_state.current_angle = 0.0f;
+  }
+  ```
+  死区应当只作用于控制回路的误差输入，而此处直接改写了全局状态 `current_angle`。
+  导致该值在 5ms 传感器解算和 10ms 控制死区清零之间来回跳变，且直接破坏了依赖真实航向角的里程计解算。
+
+【修复方案】
+  严禁修改 `current_angle`，改为在 PID 计算前对误差应用死区：
+  ```c
+  float angle_err = motion_state.target_angle - motion_state.current_angle;
+  if (fabsf(angle_err) < ANGLE_DEAD_ZONE) {
+      angle_err = 0.0f;
+  }
+  angle_output = pid_update(&angle_pid, angle_err, 0);
+  ```
+
+
+================================================================================
+三、P2 级别：中低风险与代码规范问题
+================================================================================
+
+--------------------------------------------------------------------------------
+13. sprintf 栈缓冲区溢出风险
+--------------------------------------------------------------------------------
+【文件位置】
+  project/code/app_system.c:308-309
+【原因】
+  `uint8 text[20] = { 0 }; sprintf(text, "rec_x:%.1f,rec_y:%.1f", motion_state.target_x, motion_state.target_y);`
+  当坐标出现负三位数时（如 -150.0, -350.0），字符串长度达 26 字节，超出 20 字节定义导致溢出。
+【修复】
+  将缓冲区扩展为 `char text[64]`，改用 `snprintf(text, sizeof(text), ...)`.
+
+--------------------------------------------------------------------------------
+14. Bluetooth_Printf 盲发 100 字节，泄漏栈内存未初始化乱码
+--------------------------------------------------------------------------------
+【文件位置】
+  project/code/app_system.c:108-116
+【原因】
+  `uart_write_buffer(UART_1, String, 100);` 强制发送 100 字节，未通过 `strlen(String)` 截断有效数据。
+【修复】
+  改为 `uart_write_buffer(UART_1, (uint8_t *)String, (uint32_t)strlen(String));`。
+
+--------------------------------------------------------------------------------
+15. overall_pid_test 发送未初始化的内存数据
+--------------------------------------------------------------------------------
+【文件位置】
+  project/code/debug.c:544-546
+【原因】
+  定义 `char text[64];` 后未调用任何 `sprintf` 填充内容，直接调用 `hal_ble_send_string(text);` 发送了栈上的随机垃圾数据。
+【修复】
+  在发送前调用 `snprintf(text, sizeof(text), "x:%.2f,y:%.2f\r\n", ...)` 格式化实际数据。
+
+--------------------------------------------------------------------------------
+16. TFT180 屏幕初始化误调 IPS200 清屏
+--------------------------------------------------------------------------------
+【文件位置】
+  project/code/hal_display.c:26
+【原因】
+  当前硬件屏幕为 TFT180，但在初始化函数结尾调用了未初始化的 `ips200_clear()`。
+【修复】
+  将 `ips200_clear()` 更改为对应的 `tft180_clear()`。
+
+--------------------------------------------------------------------------------
+17. 屏幕调参按键短按缺失边沿检测
+--------------------------------------------------------------------------------
+【文件位置】
+  project/code/hal_display.c:84-86
+【原因】
+  `if (key3_state == KEY_SHORT_PRESS) params_num = (params_num + 1) % 13;` 未结合上一次按键状态做单次上升沿判断，主循环高频运行时按键一次会造成参数编号剧烈连续滚跳。
+【修复】
+  增加 `static key_state_e last_key_state`，仅在状态变化时触发一次参数切换。
+
+--------------------------------------------------------------------------------
+18. 中断共享变量缺少 volatile 修饰符
+--------------------------------------------------------------------------------
+【文件位置】
+  project/code/hal_can.c:14-16
+  project/code/mw_interrupt.c:6
+【原因】
+  `can_rx_head`, `can_rx_tail`, `can_error_flag`, `motion_running` 等跨中断与主线程共享的变量未加 `volatile`，高优化级别下编译器寄存器缓存会导致状态滞后或死循环。
+【修复】
+  为所有跨上下文访问的共享全局变量补充 `volatile` 修饰符。
+
+--------------------------------------------------------------------------------
+19. 卡尔曼滤波协方差 P 在长时间运动状态下单向累加发散
+--------------------------------------------------------------------------------
+【文件位置】
+  project/code/mw_attitude.c:226
+【原因】
+  运动过程中只做预测 `P_bias_z += Q_BIAS_Z;` 而不更新。连续运行数分钟后 P 增长极大，导致车体初次静止时第一次卡尔曼增益 K ≈ 1.0，把单次噪声全额吸收为零偏。
+【修复】
+  在预测公式后添加协方差硬上限保护：
+  ```c
+  if (P_bias_z > 1.0f) P_bias_z = 1.0f;
+  ```
+
+--------------------------------------------------------------------------------
+20. app_config.h 引脚与通道定义注释严重互反
+--------------------------------------------------------------------------------
+【文件位置】
+  project/code/app_config.h:24, 26, 30, 31
+【原因】
+  `MOTOR_B_PWM_CH` 标注为“左轮 PWM”，`MOTOR_L_PWM_CH` 标注为“后轮 PWM”；
+  `ENCODER_R_INDEX` 标注为“左轮编码器”，`ENCODER_L_INDEX` 标注为“右轮编码器”。
+【修复】
+  校准中文注释，使其与实际硬件轮系物理命名严格对应。
