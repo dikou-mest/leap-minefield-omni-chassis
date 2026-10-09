@@ -1,19 +1,21 @@
-/* ±àÂëÆ÷·â×°ÊµÏÖ£¬µ÷ÓÃ zf_driver_encoder */
+ï»¿/* ç¼–ç å™¨å°è£…å®ç°ï¼Œè°ƒç”¨ zf_driver_encoder */
 #include "hal_encoder.h"
 
 // L -- CH20  R -- CH58  B -- 27
 void hal_encoder_init(void)
 {
-    encoder_quad_init(ENCODER_L_INDEX, TC_CH20_ENCODER_CH1_P08_1, TC_CH20_ENCODER_CH2_P08_2);
-    encoder_quad_init(ENCODER_R_INDEX, TC_CH58_ENCODER_CH1_P17_3, TC_CH58_ENCODER_CH2_P17_4);
-    encoder_quad_init(ENCODER_B_INDEX, TC_CH27_ENCODER_CH1_P19_2, TC_CH27_ENCODER_CH2_P19_3);
+    encoder_dir_init(ENCODER_B_INDEX, TC_CH27_ENCODER_CH1_P19_2, TC_CH27_ENCODER_CH2_P19_3);
+    encoder_dir_init(ENCODER_R_INDEX, TC_CH20_ENCODER_CH1_P08_1, TC_CH20_ENCODER_CH2_P08_2);
+    encoder_dir_init(ENCODER_L_INDEX, TC_CH58_ENCODER_CH1_P17_3, TC_CH58_ENCODER_CH2_P17_4);
+
+
 }
 
 /**
- * @brief »ñÈ¡×ó±àÂëÆ÷µÄ¼ÆÊıÖµ,²¢×Ô¶¯Çå³ı¼ÆÊıÆ÷
+ * @brief è·å–å·¦ç¼–ç å™¨çš„è®¡æ•°å€¼,å¹¶è‡ªåŠ¨æ¸…é™¤è®¡æ•°å™¨
  *
  *
- * @return int16 ·µ»Ø×ó±àÂëÆ÷µÄµ±Ç°¼ÆÊıÖµ£¬ÀàĞÍÎªÓĞ·ûºÅ16Î»ÕûÊı
+ * @return int16 è¿”å›å·¦ç¼–ç å™¨çš„å½“å‰è®¡æ•°å€¼ï¼Œç±»å‹ä¸ºæœ‰ç¬¦å·16ä½æ•´æ•°
  */
 int16 hal_encoder_get_count_left(void)
 {
@@ -23,10 +25,10 @@ int16 hal_encoder_get_count_left(void)
 }
 
 /**
- * @brief »ñÈ¡ÓÒ±àÂëÆ÷µÄ¼ÆÊıÖµ,²¢×Ô¶¯Çå³ı¼ÆÊıÆ÷
+ * @brief è·å–å³ç¼–ç å™¨çš„è®¡æ•°å€¼,å¹¶è‡ªåŠ¨æ¸…é™¤è®¡æ•°å™¨
  *
  *
- * @return int16 ·µ»ØÓÒ±àÂëÆ÷µÄµ±Ç°¼ÆÊıÖµ£¬ÀàĞÍÎªÓĞ·ûºÅ16Î»ÕûÊı
+ * @return int16 è¿”å›å³ç¼–ç å™¨çš„å½“å‰è®¡æ•°å€¼ï¼Œç±»å‹ä¸ºæœ‰ç¬¦å·16ä½æ•´æ•°
  */
 int16 hal_encoder_get_count_right(void)
 {
@@ -36,10 +38,10 @@ int16 hal_encoder_get_count_right(void)
 }
 
 /**
- * @brief »ñÈ¡ºó±àÂëÆ÷µÄ¼ÆÊıÖµ,²¢×Ô¶¯Çå³ı¼ÆÊıÆ÷
+ * @brief è·å–åç¼–ç å™¨çš„è®¡æ•°å€¼,å¹¶è‡ªåŠ¨æ¸…é™¤è®¡æ•°å™¨
  *
  *
- * @return int16 ·µ»Øºó±àÂëÆ÷µÄµ±Ç°¼ÆÊıÖµ£¬ÀàĞÍÎªÓĞ·ûºÅ16Î»ÕûÊı
+ * @return int16 è¿”å›åç¼–ç å™¨çš„å½“å‰è®¡æ•°å€¼ï¼Œç±»å‹ä¸ºæœ‰ç¬¦å·16ä½æ•´æ•°
  */
 int16 hal_encoder_get_count_back(void)
 {
@@ -48,7 +50,7 @@ int16 hal_encoder_get_count_back(void)
     return B_count;
 }
 
-// Çå³ıËùÓĞ±àÂëÆ÷¼ÆÊıÖµ
+// æ¸…é™¤æ‰€æœ‰ç¼–ç å™¨è®¡æ•°å€¼
 void hal_encoder_clear_all(void)
 {
     encoder_clear_count(ENCODER_L_INDEX);

@@ -1,90 +1,147 @@
 #include "app_system.h"
 
-// È«¾ÖÏµÍ³×´Ì¬
+// å…¨å±€ç³»ç»ŸçŠ¶æ€
 system_status_t g_sys_status;
-// ÓÃÓÚ¼ÇÂ¼Òç³ö´ÎÊı
+// ç”¨äºè®°å½•æº¢å‡ºæ¬¡æ•°
 uint32_t tick_overflow_count = 0;
-// ÔË¶¯×´Ì¬È«¾ÖÊı¾İ
+// è¿åŠ¨çŠ¶æ€å…¨å±€æ•°æ®
 motion_state_t motion_state = { 0 };
-// ¿¨¶ûÂüÂË²¨²ÎÊı
-kalman_gyro_t kalman_z = { .last_angle = 0.02f };
-// Èı¸öpid»·±äÁ¿¶¨Òå
-pid_controller_t overall_pid = { 0 }; // µ×ÅÌpid
-pid_controller_t angle_pid = { 0 };   // ½Ç¶È»·
-pid_controller_t omega_pid = { 0 };   // ½Ç¶È»·
-pid_controller_t speed_pid_l = { 0 }; // ×óÂÖÂÖËÙ»·
-pid_controller_t speed_pid_r = { 0 }; // ×óÂÖÂÖËÙ»·
-pid_controller_t speed_pid_b = { 0 }; // ×óÂÖÂÖËÙ»·
+// pidç¯å˜é‡å®šä¹‰
+pid_controller_t overall_pid = { 0 };   // åº•ç›˜pid(å…¼å®¹ä¿ç•™)
+pid_controller_t overall_pid_x = { 0 }; // åº•ç›˜Xè½´ä½ç½®/é€Ÿåº¦pid
+pid_controller_t overall_pid_y = { 0 }; // åº•ç›˜Yè½´ä½ç½®/é€Ÿåº¦pid
+pid_controller_t angle_pid = { 0 };     // è§’åº¦ç¯
+pid_controller_t omega_pid = { 0 };     // è§’åº¦ç¯
+pid_controller_t speed_pid_l = { 0 }; // å·¦è½®è½®é€Ÿç¯
+pid_controller_t speed_pid_r = { 0 }; // å·¦è½®è½®é€Ÿç¯
+pid_controller_t speed_pid_b = { 0 }; // å·¦è½®è½®é€Ÿç¯
+pid_controller_t angle2speed_pid_l = { 0 }; // å·¦è½®è½®é€Ÿç¯
+pid_controller_t angle2speed_pid_r = { 0 }; // å·¦è½®è½®é€Ÿç¯
+pid_controller_t angle2speed_pid_b = { 0 }; // å·¦è½®è½®é€Ÿç¯
+// æƒ¯å¯¼åœºåœ°å®šç‚¹åæ ‡
+#if POINT_NUM == 6
+float point_x[6] = { (-(SIZE_LENGTH - 2 * SIZE_BIAS) / 3) - START_POINT_X
+    , (-(SIZE_LENGTH - 2 * SIZE_BIAS) / 3) - START_POINT_X
+    , 0 - START_POINT_X
+    , 0 - START_POINT_X
+    , ((SIZE_LENGTH - 2 * SIZE_BIAS) / 3) - START_POINT_X
+    , ((SIZE_LENGTH - 2 * SIZE_BIAS) / 3) - START_POINT_X
+};
+float point_y[6] = { SIZE_BIAS - START_POINT_Y
+    , SIZE_WIDTH - SIZE_BIAS - START_POINT_Y
+    , SIZE_WIDTH - SIZE_BIAS - START_POINT_Y
+    , SIZE_BIAS - START_POINT_Y
+    , SIZE_BIAS - START_POINT_Y
+    , SIZE_WIDTH - SIZE_BIAS - START_POINT_Y
+};
+#elif POINT_NUM == 4
+float point_x[4] = {( -(SIZE_LENGTH - 2 * SIZE_BIAS) / 2) - START_POINT_X
+    , (-(SIZE_LENGTH - 2 * SIZE_BIAS) / 2) - START_POINT_X
+    , ((SIZE_LENGTH - 2 * SIZE_BIAS) / 2) - START_POINT_X
+    , ((SIZE_LENGTH - 2 * SIZE_BIAS) / 2) - START_POINT_X
+};
+float point_y[4] = { SIZE_BIAS - START_POINT_Y
+    , SIZE_WIDTH - SIZE_BIAS - START_POINT_Y
+    , SIZE_WIDTH - SIZE_BIAS - START_POINT_Y
+    , SIZE_BIAS - START_POINT_Y
+};
+#endif 
 
-// °´¼ü×´Ì¬
+// é˜Ÿåˆ—å®šä¹‰
+queue_t queue_x = { 0 }; // xè½´è·ç¦»é˜Ÿåˆ—
+queue_t queue_y = { 0 }; // yè½´è·ç¦»é˜Ÿåˆ—
+
+// æŒ‰é”®çŠ¶æ€
 key_state_enum key1_last_state = KEY_RELEASE, key1_state = KEY_RELEASE, key2_last_state = KEY_RELEASE, key2_state = KEY_RELEASE, key3_last_state = KEY_RELEASE, key3_state = KEY_RELEASE, key4_last_state = KEY_RELEASE, key4_state = KEY_RELEASE, key5_last_state = KEY_RELEASE, key5_state = KEY_RELEASE, key6_last_state = KEY_RELEASE, key6_state = KEY_RELEASE;
 
-// pid»·±äÁ¿¶¨Òå
-// pid»·±äÁ¿¶¨Òå,ÒÔÏÂÎªÎ»ÖÃÊ½pid
-pid_value_t overall_pid_value = {
-    .kp = 3.00,
+// pidç¯å˜é‡å®šä¹‰
+// pidç¯å˜é‡å®šä¹‰,ä»¥ä¸‹ä¸ºä½ç½®å¼pid
+pid_value_t overall_pid_value = { 
+    .kp = 100.00,
     .ki = 0.00,
     .kd = 0.00 };
 pid_value_t angle_pid_value = {
-    .kp = -0.08,
-    .ki = -0.00,
-    .kd = -0.00 };
+    .kp = 0.035,   // é‡çº²ç»Ÿä¸€ä¸ºè¾“å‡º rad/s è§’é€Ÿåº¦ï¼ˆç­‰æ•ˆåŸ 1.80 * 0.0175ï¼‰
+    .ki = 0.00,
+    .kd = 0.11 };  // ç­‰æ•ˆåŸ 6.30 * 0.0175
 
-// ÒÔÏÂÎªÔöÁ¿Ê½pid
+// è½®é€Ÿå¢é‡å¼ PIDï¼Œæ¿€æ´»æ¯”ä¾‹åº¦æ¶ˆé™¤å†…è€—
 pid_value_t speed_pid_l_value = {
-    .kp = 1.00,
-    .ki = 1.00,
+    .kp = 2.00,
+    .ki = 0.10,
     .kd = 0.00 };
 
 pid_value_t speed_pid_r_value = {
-    .kp = 1.00,
-    .ki = 1.00,
+    .kp = 2.00,
+    .ki = 0.10,
     .kd = 0.00 };
 
 pid_value_t speed_pid_b_value = {
-    .kp = 1.00,
-    .ki = 1.00,
+    .kp = 2.00,
+    .ki = 0.10,
+    .kd = 0.00 };
+
+
+// ä»¥ä¸‹ä¸ºä½ç½®å¼pid
+pid_value_t angle2speed_pid_l_value = {
+    .kp = 0.00,
+    .ki = 0.00,
+    .kd = 0.00 };
+
+pid_value_t angle2speed_pid_r_value = {
+    .kp = 0.00,
+    .ki = 0.00,
+    .kd = 0.00 };
+
+pid_value_t angle2speed_pid_b_value = {
+    .kp = 0.00,
+    .ki = 0.00,
     .kd = 0.00 };
 
 /**
- * @brief ÏµÍ³³õÊ¼»¯
+ * @brief ç³»ç»Ÿåˆå§‹åŒ–
  */
  /**
-  * @brief ÏµÍ³³õÊ¼»¯
+  * @brief ç³»ç»Ÿåˆå§‹åŒ–
   */
+
+
+
 void system_init(void)
 {
-    // ===== ¶¨Ê±Æ÷³õÊ¼»¯ =====
+    __disable_irq(); // è¿›å…¥ä¸´ç•ŒåŒº,ç¦æ­¢å…¨å±€ä¸­æ–­,ç¡®ä¿åˆå§‹åŒ–è¿‡ç¨‹ä¸è¢«æ‰“æ–­
+    // ===== å®šæ—¶å™¨åˆå§‹åŒ– =====
     timer_init(TC_TIME2_CH0, TIMER_US);
     timer_start(TC_TIME2_CH0);
     timer_clear(TC_TIME2_CH0);
     if (DEBUG_FLAG)
         printf("Timer init OK!\r\n");
-    //  ===== ³õÊ¼»¯ÏµÍ³×´Ì¬ =====
+    //  ===== åˆå§‹åŒ–ç³»ç»ŸçŠ¶æ€ =====
     system_set_state(SYS_STATE_INIT);
     g_sys_status.tick = timer_get(TC_TIME2_CH0);
     if (DEBUG_FLAG)
         printf("timer:%d\r\n", g_sys_status.tick);
-    // ===== Ó²¼ş³õÊ¼»¯ =====
-    hal_adc_init(); // ADC ³õÊ¼»¯ (µçÑ¹¼ì²â)
+    // ===== ç¡¬ä»¶åˆå§‹åŒ– =====
+    hal_adc_init(); // ADC åˆå§‹åŒ– (ç”µå‹æ£€æµ‹)
     if (DEBUG_FLAG)
         printf("ADC init OK!\r\n");
-    hal_ble_init(); // BLE Ä£¿é³õÊ¼»¯
+    uart_init(UART_1, 115200, UART1_TX_P04_1, UART1_RX_P04_0); // UART åˆå§‹åŒ– (è°ƒè¯•è¾“å‡º)
+    hal_ble_init(); // BLE æ¨¡å—åˆå§‹åŒ–
     if (DEBUG_FLAG)
         printf("BLE init OK!\r\n");
     if (DISPLAY_FLAG)
     {
-        hal_display_init(); // IPS200 ÏÔÊ¾ÆÁ³õÊ¼»¯
+        hal_display_init(); // IPS200 æ˜¾ç¤ºå±åˆå§‹åŒ–
         if (DEBUG_FLAG)
             printf("Display init OK!\r\n");
     }
-    hal_encoder_init(); // ±àÂëÆ÷³õÊ¼»¯ (ÈıÂÖËÙ¶È·´À¡)
+    hal_encoder_init(); // ç¼–ç å™¨åˆå§‹åŒ– (ä¸‰è½®é€Ÿåº¦åé¦ˆ)
     if (DEBUG_FLAG)
         printf("Encoder init OK!\r\n");
-    hal_gpio_init(5); // GPIO ³õÊ¼»¯ (LED, ·äÃùÆ÷, °´¼üµÈ)
+    hal_gpio_init(5); // GPIO åˆå§‹åŒ– (LED, èœ‚é¸£å™¨, æŒ‰é”®ç­‰)
     if (DEBUG_FLAG)
         printf("GPIO init OK!\r\n");
-    hal_motor_init(); // µç»ú PWM ³õÊ¼»¯
+    hal_motor_init(); // ç”µæœº PWM åˆå§‹åŒ–
     if (DEBUG_FLAG)
         printf("Motor init OK!\r\n");
     hal_flash_init();
@@ -96,25 +153,49 @@ void system_init(void)
     if (g_sys_status.flash_read_flag)
         hal_read_data_from_flash();
 
-    uint8 ret = hal_can_init(); // ÖØĞÂ³õÊ¼»¯ CAN£¬È·±£Í¨ĞÅÕı³£
+    uint8 ret = hal_can_init(); // é‡æ–°åˆå§‹åŒ– CANï¼Œç¡®ä¿é€šä¿¡æ­£å¸¸
     if (DEBUG_FLAG && ret == 0)
         printf("CAN init OK!\r\n");
-    // ===== ÖĞ¼ä²ã³õÊ¼»¯ =====
-    mw_motion_init(); // ÔË¶¯¿ØÖÆÄ£¿é³õÊ¼»¯ (°üÀ¨ PID¡¢ÔË¶¯Ñ§)
-    motion_state.max_speed = 500;
+    // ===== ä¸­é—´å±‚åˆå§‹åŒ– =====
+    mw_motion_init(); // è¿åŠ¨æ§åˆ¶æ¨¡å—åˆå§‹åŒ– (åŒ…æ‹¬ PIDã€è¿åŠ¨å­¦)
+    motion_state.max_speed = WHEEL_MAX_SPEED;
     if (DEBUG_FLAG)
         printf("Motion init OK!\r\n");
-    IMU_Init(); // IMU ³õÊ¼»¯ (×ËÌ¬¹À¼Æ)
-    printf("IMU init OK!\r\n");
-    IMU_Check(); // IMU Ğ£×¼
-    kalman_gyro_init(&kalman_z, 0.001f, 0.5f);
+    IMU_Init(); // IMU åˆå§‹åŒ– (å§¿æ€ä¼°è®¡)
     if (DEBUG_FLAG)
-        printf("Kalman init OK!\r\n");
-    // ===== pitÖĞ¶Ï³õÊ¼»¯ =====
-    pit_ms_init(PIT_CH0, PIT_TIMER); // 5ms¶¨Ê±ÖĞ¶Ï
+        printf("IMU init OK!\r\n");
+    IMU_Check(); // IMU æ ¡å‡†
+    system_delay_ms(1000);  // ç¨³å®šå»¶æ—¶
+
+    // é¢„è¿è¡Œä½¿ KF å’Œ Mahony å‚æ•°æ”¶æ•›
+    sensor_imu_t imu_value;
+    float z_omega = 0;
+    for (int i = 0; i < 200; i++)
+    {
+        imu660ra_get_acc();
+        imu660ra_get_gyro();
+        imu_value = (sensor_imu_t){
+            .accel_x = imu660ra_acc_x,
+            .accel_y = imu660ra_acc_y,
+            .accel_z = imu660ra_acc_z,
+            .gyro_x = imu660ra_gyro_x,
+            .gyro_y = imu660ra_gyro_y,
+            .gyro_z = imu660ra_gyro_z,
+        };
+        attitude_update_quat_yaw_integrate_optimized(&imu_value, &z_omega, PIT_TIMER / 1000.0f);
+        system_delay_ms(PIT_TIMER);
+    }
+
+    // è®¾å½“å‰æœå‘ä¸º 0Â°
+    // IMU_ReInit();
+    // ===== pitä¸­æ–­åˆå§‹åŒ– =====
+    pit_ms_init(PIT_CH0, PIT_TIMER); // 5mså®šæ—¶ä¸­æ–­(pidæ§åˆ¶ä¸­æ–­)
     if (DEBUG_FLAG)
-        printf("PIT init OK!\r\n");
-    // ===== Æô¶¯»­Ãæ =====
+        printf("PIT 5ms init OK!\r\n");
+    pit_ms_init(PIT_CH18, 1); // canå»¶è¿Ÿå“åº”å®šæ—¶ä¸­æ–­(ç³»ç»ŸçŠ¶æ€æ›´æ–°ä¸­æ–­)
+    if (DEBUG_FLAG)
+        printf("PIT RESPONSE_DELAY_MS init OK!\r\n");
+    // ===== å¯åŠ¨ç”»é¢ =====
     if (DISPLAY_FLAG)
     {
         tft180_clear();
@@ -125,29 +206,29 @@ void system_init(void)
         tft180_full(RGB565_YELLOW);
         system_delay_ms(500);
 
-        // ÏÔÊ¾³õÊ¼»¯Íê³É
+        // æ˜¾ç¤ºåˆå§‹åŒ–å®Œæˆ
         tft180_clear();
         tft180_show_string(0, 0, "System Ready");
     }
-    // LED ,·äÃùÆ÷±íÊ¾Æô¶¯Íê³É
+    // LED ,èœ‚é¸£å™¨è¡¨ç¤ºå¯åŠ¨å®Œæˆ
     if (BEE_FALG)
         hal_buzzer_set(0);
     hal_led_set(0, 0);
     hal_led_set(1, 0);
     hal_led_set(2, 0);
-    system_delay_ms(500);
+    system_delay_ms(100);
     hal_led_set(0, 1);
     hal_led_set(1, 1);
     hal_led_set(2, 1);
-    system_delay_ms(500);
+    system_delay_ms(100);
     hal_led_set(0, 0);
     hal_led_set(1, 0);
     hal_led_set(2, 0);
-    system_delay_ms(500);
+    system_delay_ms(100);
     hal_led_set(0, 1);
     hal_led_set(1, 1);
     hal_led_set(2, 1);
-    system_delay_ms(500);
+    system_delay_ms(100);
     hal_led_set(0, 0);
     hal_led_set(1, 0);
     hal_led_set(2, 0);
@@ -155,18 +236,19 @@ void system_init(void)
         hal_buzzer_set(1);
     if (DISPLAY_FLAG)
         tft180_clear();
+    __enable_irq(); // é€€å‡ºä¸´ç•ŒåŒº,å…è®¸å…¨å±€ä¸­æ–­
 
 }
 
 /**
- * @brief ÏµÍ³Ö÷Ñ­»·¸üĞÂ
+ * @brief ç³»ç»Ÿä¸»å¾ªç¯æ›´æ–°
  */
 void system_update(void)
 {
-    //==========================Ã¿´ÎÖ÷Ñ­»·ËùÔËĞĞµÄ´úÂë==========================//
+    //==========================æ¯æ¬¡ä¸»å¾ªç¯æ‰€è¿è¡Œçš„ä»£ç ==========================//
 
-    // ¾Ö²¿±äÁ¿¶¨ÒåÇøÓò
-    // ¾Ö²¿±äÁ¿¶¨ÒåÇøÓò
+    // å±€éƒ¨å˜é‡å®šä¹‰åŒºåŸŸ
+    // å±€éƒ¨å˜é‡å®šä¹‰åŒºåŸŸ
 
     if (DEBUG_FLAG)
     {
@@ -189,35 +271,47 @@ void system_update(void)
     }
     g_sys_status.tick = timer_get(TC_TIME2_CH0);
 
-    // µçÑ¹¼ì²â
+    // ç”µå‹æ£€æµ‹
     g_sys_status.battery_voltag = hal_adc_read_voltage_raw();
     if (DEBUG_FLAG)
         printf("ADC Voltage Raw: %.2f\r\n", g_sys_status.battery_voltag);
     if (g_sys_status.battery_voltag < BATTERY_VOLTAG_MIN)
         system_set_state(SYS_STATE_ERROR);
 
-    // // canÍ¨ĞÅ,½«Öµ¸³¸ømotion_state.target_xµÈ
-    // uint8 ret = hal_can_receive_motion_cmd(); // Ö±½Ó½«canÊı¾İµÄÔË¶¯Êı¾İ¸³Öµµ½motion_stateÖĞ£¬ÊµÊ±Ë¢ĞÂ(¾ßÌåÊµÏÖ¼ûcan½ÓÊÕÖĞ¶Ï»Øµ÷º¯Êı)
+    // cané€šä¿¡,å°†å€¼èµ‹ç»™motion_state.target_xç­‰
+    // ä½¿ç”¨hal_can_receive_motion_cmd();å‡½æ•°
+    // uint8 ret = hal_can_receive_motion_cmd(); // ç›´æ¥å°†canæ•°æ®çš„è¿åŠ¨æ•°æ®èµ‹å€¼åˆ°motion_stateä¸­ï¼Œå®æ—¶åˆ·æ–°(å…·ä½“å®ç°è§canæ¥æ”¶ä¸­æ–­å›è°ƒå‡½æ•°)
     // if (ret)
     // {
-    //     if (DEBUG_FLAG)
-    //         printf("CAN Receive: %f ,%f\n", motion_state.target_x, motion_state.target_y);
+    //     printf("CAN Receive: %f ,%f\n", motion_state.target_x, motion_state.target_y);
     //     g_sys_status.can_receive_last_tick = g_sys_status.tick;
-    //     motion_state.can_receive = 1;
     // }
 
-    // À¶ÑÀÍ¨ĞÅ,½«Öµ¸³¸ømotion_state.target_xµÈ(µ÷ÊÔ×¨ÓÃ)
-    if (hal_ble_rx_interrupt_flag)
-    {
-        hal_ble_rx_interrupt_flag = 0;
-        // hal_ble_rx_callback();
-    }
-    // À¶ÑÀÍ¨ĞÅ,½«Öµ¸³¸ømotion_state.target_xµÈ(µ÷ÊÔ×¨ÓÃ)
-    char text[64] = { 0 };
-    sprintf(text, "Received data from BLE: target_x = %.2f, target_y = %.2f\r\n", motion_state.target_x, motion_state.target_y);
-    hal_ble_send_string(text);
+    // ä½¿ç”¨hal_can_receive(&frame);å‡½æ•°
 
-    // °´¼ü¼ì²â(ÇĞ»»²Ëµ¥Ïà¹Ø°´¼ü)
+    can_frame_t frame = { 0 };
+    uint8 ret = hal_can_receive(&frame); // ç›´æ¥å°†canæ•°æ®çš„è¿åŠ¨æ•°æ®èµ‹å€¼åˆ°motion_stateä¸­ï¼Œå®æ—¶åˆ·æ–°(å…·ä½“å®ç°è§canæ¥æ”¶ä¸­æ–­å›è°ƒå‡½æ•°)
+    if (ret)
+    {
+        g_sys_status.init_ready = false; // æ¥æ”¶åˆ°canæ•°æ®åï¼Œé‡æ–°åˆå§‹åŒ–æƒ¯å¯¼å®šç‚¹
+        printf("CAN Receive: %f ,%f\n", motion_state.target_x, motion_state.target_y);
+        g_sys_status.can_receive_last_tick = g_sys_status.tick;
+    }
+    char text[64] = { 0 };
+    snprintf(text, sizeof(text), "rec_x:%.1f,rec_y:%.1f", motion_state.target_x, motion_state.target_y);
+    uart_write_string(UART_1, text);
+    // // è“ç‰™é€šä¿¡,å°†å€¼èµ‹ç»™motion_state.target_xç­‰(è°ƒè¯•ä¸“ç”¨)
+    // if (hal_ble_rx_interrupt_flag)
+    // {
+    //     hal_ble_rx_interrupt_flag = 0;
+    //     hal_ble_rx_callback();
+    // }
+    // // è“ç‰™é€šä¿¡,å°†å€¼èµ‹ç»™motion_state.target_xç­‰(è°ƒè¯•ä¸“ç”¨)
+    // char text[64] = { 0 };
+    // sprintf(text, "Received data from BLE: target_x = %.2f, target_y = %.2f\r\n", motion_state.target_x, motion_state.target_y);
+    // hal_ble_send_string(text);
+
+    // æŒ‰é”®æ£€æµ‹(åˆ‡æ¢èœå•ç›¸å…³æŒ‰é”®)
     key2_state = key_get_state(KEY_2);
     if (key2_state == KEY_LONG_PRESS && key2_last_state != KEY_LONG_PRESS)
     {
@@ -226,15 +320,15 @@ void system_update(void)
     }
     key2_last_state = key2_state;
 
-    // spiÆÁÄ»ÏÔÊ¾
+    // spiå±å¹•æ˜¾ç¤º
     key6_state = key_get_state(KEY_6);
     if (key6_state == KEY_LONG_PRESS && key6_last_state != KEY_LONG_PRESS)
     {
-        g_sys_status.screen_show = !g_sys_status.screen_show;   // µ÷ÕûspiÆÁÄ»
+        g_sys_status.screen_show = !g_sys_status.screen_show;   // è°ƒæ•´spiå±å¹•
     }
     key6_last_state = key6_state;
 
-    // ·äÃùÆ÷(ÇĞ»»×´Ì¬Ïì1s£¬error×´Ì¬³ÖĞøÏì)
+    // èœ‚é¸£å™¨(åˆ‡æ¢çŠ¶æ€å“1sï¼ŒerrorçŠ¶æ€æŒç»­å“)
     if (BEE_FALG)
     {
         if (g_sys_status.tick - g_sys_status.buzzer_last_tick >= 1000 * 1000 && g_sys_status.state != SYS_STATE_ERROR)
@@ -243,57 +337,37 @@ void system_update(void)
             hal_buzzer_set(0);
     }
 
-    // // ³¬¹ı1.5sÎ´½ÓÊÕµ½canÍ¨ĞÅ,¼õËÙ´¦Àí
-    // if (g_sys_status.tick - g_sys_status.can_receive_last_tick >= 1.5 * 1000 * 1000)
-    // {
-    //     motion_state.can_receive = 0;
-    //     if (motion_state.target_y != 0 && motion_state.target_x != 0)
-    //     {
-    //         float k = motion_state.target_x / motion_state.target_y;
-    //         if (motion_state.target_x >= 0)
-    //             motion_state.target_x = 5 * k;
-    //         else
-    //             motion_state.target_x = -5 * k;
-    //         if (motion_state.target_y >= 0)
-    //             motion_state.target_y = 5;
-    //         else
-    //             motion_state.target_y = -5;
-    //     }
-    //     else if (motion_state.target_y != 0 && motion_state.target_x == 0)
-    //     {
-    //         if (motion_state.target_y >= 0)
-    //             motion_state.target_y = 5;
-    //         else
-    //             motion_state.target_y = -5;
-    //     }
-    //     else if (motion_state.target_x != 0 && motion_state.target_y == 0)
-    //     {
-    //         if (motion_state.target_x >= 0)
-    //             motion_state.target_x = 5;
-    //         else
-    //             motion_state.target_x = -5;
-    //     }
-    // }
+    // è¶…è¿‡1.5sæœªæ¥æ”¶åˆ°cané€šä¿¡,å‡é€Ÿå¤„ç†(å¦‚æœåŒæ‘„ä½¿ç”¨éæ•°æ®èåˆ,é‚£ä¹ˆå¯ä»¥å°†è¿™ä¸ªæ—¶é—´è°ƒæ•´é•¿ä¸€äº›,å¦åˆ™éœ€è¦åŠæ—¶åœä¸‹ç­‰å¾…è½¦åŠç¯åœ¨åŒä¸€æ‘„)
+    if (g_sys_status.tick - g_sys_status.can_receive_last_tick >= CAN_CMD_TIMEOUT * 1000 * 1000)
+    {
+        motion_state.can_receive = 0;
+        motion_state.target_x = motion_state.target_y = 0;
+    }
 
-    //==========================Ã¿´ÎÖ÷Ñ­»·ËùÔËĞĞµÄ´úÂë==========================//
+    //==========================æ¯æ¬¡ä¸»å¾ªç¯æ‰€è¿è¡Œçš„ä»£ç ==========================//
 
-    //==========================×´Ì¬¸üĞÂ==========================//
+    //==========================çŠ¶æ€æ›´æ–°==========================//
+
     switch (g_sys_status.state)
     {
-    case SYS_STATE_STOP: // ³õÊ¼»¯×´Ì¬
+    case SYS_STATE_STOP: // åˆå§‹åŒ–çŠ¶æ€
     {
         for (uint8 i = 0; i < 3; i++)
             hal_led_set(i, 0);
-        // ips200_show_string(10, 10, "System Stopped");
         key1_state = key_get_state(KEY_1);
         if (key1_state == KEY_LONG_PRESS && key1_last_state != KEY_LONG_PRESS)
         {
             system_set_state(SYS_STATE_RUNNING);
-            kalman_gyro_init(&kalman_z, 0.001f, 0.5f); // zÖáÖØĞÂ¿ªÊ¼»ı·Ö
+            // IMU_ReInit();
+            motion_state.distance_x = 0;    // æ¸…ç©ºç´¯è®¡è·ç¦»
+            motion_state.distance_y = 0;
+            motion_state.motor_duty_r = 0;
+            motion_state.motor_duty_l = 0;
+            motion_state.motor_duty_b = 0;
         }
         key1_last_state = key1_state;
         mw_motion_emergency_stop();
-        motion_running = 0; // Í£Ö¹¶¨Ê±Æ÷ÖĞ¶Ï»Øµ÷º¯ÊıµÄÖ´ĞĞ
+        motion_running = 0; // åœæ­¢å®šæ—¶å™¨ä¸­æ–­å›è°ƒå‡½æ•°çš„æ‰§è¡Œ
         break;
     }
     case SYS_STATE_RUNNING:
@@ -309,7 +383,7 @@ void system_update(void)
             motion_state.target_y = 0;
         }
         key1_last_state = key1_state;
-        motion_running = 1; // ÔÊĞí¶¨Ê±Æ÷ÖĞ¶Ï»Øµ÷º¯ÊıµÄÖ´ĞĞ
+        motion_running = 1; // å…è®¸å®šæ—¶å™¨ä¸­æ–­å›è°ƒå‡½æ•°çš„æ‰§è¡Œ
         break;
     }
     case SYS_STATE_ERROR:
@@ -318,7 +392,7 @@ void system_update(void)
             hal_led_set(i, 1);
         // ips200_show_string(10, 10, "System Error!");
         mw_motion_emergency_stop();
-        motion_running = 0; // Í£Ö¹¶¨Ê±Æ÷ÖĞ¶Ï»Øµ÷º¯ÊıµÄÖ´ĞĞ
+        motion_running = 0; // åœæ­¢å®šæ—¶å™¨ä¸­æ–­å›è°ƒå‡½æ•°çš„æ‰§è¡Œ
         break;
     }
     default:
@@ -326,12 +400,12 @@ void system_update(void)
         for (uint8 i = 0; i < 3; i++)
             hal_led_set(i, 0);
         mw_motion_emergency_stop();
-        motion_running = 0; // Í£Ö¹¶¨Ê±Æ÷ÖĞ¶Ï»Øµ÷º¯ÊıµÄÖ´ĞĞ
+        motion_running = 0; // åœæ­¢å®šæ—¶å™¨ä¸­æ–­å›è°ƒå‡½æ•°çš„æ‰§è¡Œ
         break;
     }
     }
-    //==========================×´Ì¬¸üĞÂ==========================//
-    //==========================²Ëµ¥¸üĞÂ==========================//
+    //==========================çŠ¶æ€æ›´æ–°==========================//
+    //==========================èœå•æ›´æ–°==========================//
     if (!g_sys_status.screen_show)
     {
         switch (g_sys_status.screen_mode)
@@ -348,14 +422,14 @@ void system_update(void)
         }
     }
 
-    //==========================²Ëµ¥¸üĞÂ==========================//
+    //==========================èœå•æ›´æ–°==========================//
 
-    g_sys_status.last_tick = g_sys_status.tick; // ¼ÇÂ¼Ã¿´ÎÑ­»·Ê±¼ä
+    g_sys_status.last_tick = g_sys_status.tick; // è®°å½•æ¯æ¬¡å¾ªç¯æ—¶é—´
 }
 
 /**
  *
- * @brief ÏµÍ³×´Ì¬×ª»»
+ * @brief ç³»ç»ŸçŠ¶æ€è½¬æ¢
  */
 void system_set_state(sys_state_t new_state)
 {
@@ -371,13 +445,13 @@ void system_set_state(sys_state_t new_state)
         if (!g_sys_status.screen_show)
             tft180_show_string(1, 0, text);
     }
-    g_sys_status.buzzer_last_tick = g_sys_status.tick; // ¼ÇÂ¼×´Ì¬¸Ä±äÊ±¼ä
+    g_sys_status.buzzer_last_tick = g_sys_status.tick; // è®°å½•çŠ¶æ€æ”¹å˜æ—¶é—´
 
     g_sys_status.state = new_state;
 }
 
 /**
- * @brief »ñÈ¡ÏµÍ³×´Ì¬
+ * @brief è·å–ç³»ç»ŸçŠ¶æ€
  */
 sys_state_t system_get_state(void)
 {

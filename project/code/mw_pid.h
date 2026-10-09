@@ -1,37 +1,37 @@
-// filepath: middle_pid.h
-// ÖĞ²ã PID ËÙ¶È¿ØÖÆÆ÷ - ±Õ»·ËÙ¶È·´À¡¿ØÖÆ
+ï»¿// filepath: middle_pid.h
+// ä¸­å±‚ PID é€Ÿåº¦æ§åˆ¶å™¨ - é—­ç¯é€Ÿåº¦åé¦ˆæ§åˆ¶
 
 #ifndef __MW_PID_H__
 #define __MW_PID_H__
 
 #include "common_typedef.h"
 
-// ================================ º¯ÊıÉùÃ÷ ================================
+// ================================ å‡½æ•°å£°æ˜ ================================
 
-// ³õÊ¼»¯ PID ¿ØÖÆÆ÷
-// ²ÎÊı:
-//   - pid: PID ¿ØÖÆÆ÷½á¹¹ÌåÖ¸Õë
-//   - kp, ki, kd: PID ²ÎÊı
-//   - output_max, output_min: Êä³öÏŞÖÆ·¶Î§
+// åˆå§‹åŒ– PID æ§åˆ¶å™¨
+// å‚æ•°:
+//   - pid: PID æ§åˆ¶å™¨ç»“æ„ä½“æŒ‡é’ˆ
+//   - kp, ki, kd: PID å‚æ•°
+//   - output_max, output_min: è¾“å‡ºé™åˆ¶èŒƒå›´
 void pid_init(pid_controller_t *pid, float kp, float ki, float kd, float output_max, float output_min);
 
-// ¼ÆËã PID Êä³ö
-// ²ÎÊı:
-//   - pid: PID ¿ØÖÆÆ÷½á¹¹ÌåÖ¸Õë
-//   - target: Ä¿±êÖµ
-//   - current: µ±Ç°Öµ
-// ·µ»Ø: PID ¼ÆËãÊä³öÖµ
+// è®¡ç®— PID è¾“å‡º
+// å‚æ•°:
+//   - pid: PID æ§åˆ¶å™¨ç»“æ„ä½“æŒ‡é’ˆ
+//   - target: ç›®æ ‡å€¼
+//   - current: å½“å‰å€¼
+// è¿”å›: PID è®¡ç®—è¾“å‡ºå€¼
 float pid_update(pid_controller_t *pid, float target, float current);
 
 float pid_update_incremental(pid_controller_t *pid, float target, float current);
-// »ñÈ¡ PID Êä³öÖµ
-// ·µ»Ø: ×îºóÒ»´Î¼ÆËãµÄÊä³öÖµ
+// è·å– PID è¾“å‡ºå€¼
+// è¿”å›: æœ€åä¸€æ¬¡è®¡ç®—çš„è¾“å‡ºå€¼
 float pid_get_output(pid_controller_t *pid);
 
-// ÖØÖÃ PID ¿ØÖÆÆ÷ (Çå³ı»ı·ÖºÍÎ¢·ÖÏî)
+// é‡ç½® PID æ§åˆ¶å™¨ (æ¸…é™¤ç§¯åˆ†å’Œå¾®åˆ†é¡¹)
 void pid_reset(pid_controller_t *pid);
 
-// ÉèÖÃ PID ²ÎÊı
+// è®¾ç½® PID å‚æ•°
 void pid_set_params(pid_controller_t *pid, float kp, float ki, float kd);
 
 

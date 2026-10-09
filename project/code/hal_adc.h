@@ -1,12 +1,12 @@
-/* ADC µçÑ¹¼ì²â·â×° */
+ï»¿/* ADC ç”µå‹æ£€æµ‹å°è£… */
 #ifndef _HAL_ADC_H_
 #define _HAL_ADC_H_
 
 #include "common_typedef.h"
 
-// ADC³õÊ¼»¯£¬12bit(4096)
+// ADCåˆå§‹åŒ–ï¼Œ12bit(4096)
 void hal_adc_init(void);
 
-// ¶ÁÈ¡ ADC 10´ÎÂË²¨ºóµÄÖµ
+// è¯»å– ADC 10æ¬¡æ»¤æ³¢åçš„å€¼
 float hal_adc_read_voltage_raw(void);
 #endif

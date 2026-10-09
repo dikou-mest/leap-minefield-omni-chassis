@@ -1,15 +1,59 @@
 #include "mw_attitude.h"
 #include <math.h>
+#include <stdbool.h>
 
-// ÍÓÂİÒÇ Z ÖáÆ«ÖÃ¹À¼Æ£¨deg/s£©
-static float gyro_z_bias = 0.0f;
-static float err_z = 0;
 
-// ¿¨¶ûÂüÂË²¨
-static kalman_gyro_t kalman_gyro_z = {0};
-static uint8 kalman_initialized = 0;
+/* ---------- å…¨å±€å˜é‡ ---------- */
+static float q0 = 1.0f, q1 = 0.0f, q2 = 0.0f, q3 = 0.0f;   // å§¿æ€å››å…ƒæ•°
+static float integral_fbx = 0.0f, integral_fby = 0.0f;      // Mahony ç§¯åˆ†é¡¹
+static float gyro_bias_x = 0.0f, gyro_bias_y = 0.0f;        // X/Y è½´é™€èºä»ªé›¶å (rad/s)
+static float gyro_bias_z_static = 0.0f;                     // Z è½´é™€èºä»ªé›¶å (rad/s)
 
-// ·µ»Ø²ÎÊı     uint8           1-³õÊ¼»¯Ê§°Ü 0-³õÊ¼»¯³É¹¦
+// è¿ç»­åèˆªè§’ç§¯åˆ†
+static float continuous_yaw = 0.0f;       // è¿ç»­åèˆªè§’ (rad)
+static float prev_wrapped_yaw = 0.0f;     // ä¸Šä¸€æ¬¡åŒ…è£¹åçš„åèˆªè§’ (rad)
+static bool yaw_initialized = false;      // åèˆªè§’åˆå§‹åŒ–æ ‡å¿—
+
+// å¡å°”æ›¼æ»¤æ³¢å™¨ä¼°è®¡ Z è½´é™€èºä»ªé›¶å (rad/s)
+static float kf_bias_z = 0.0f;       // KFä¼°è®¡: zè½´é™€èºä»ªé›¶å
+static float P_bias_z = 0.1f;        // ä¼°è®¡è¯¯å·®åæ–¹å·®
+static float kf_initialized = 0;     // KFåˆå§‹åŒ–æ ‡å¿—
+
+// åˆå§‹é™€èºä»ªé›¶å (æ¥è‡ª IMU_Check æ ¡å‡†ç»“æœ: rad/s)
+static float initial_gyro_bias_z = 0.0f;
+
+// é”å®šçŠ¶æ€ä¸‹çš„åèˆªè§’ (rad)
+static float locked_yaw = 0.0f;
+static bool yaw_locked = false;
+
+// é™æ­¢æ—¶é—´ç´¯è®¡ï¼Œç”¨äºé›¶åä¼°è®¡å’Œåèˆªè§’é”å®š
+static float static_time = 0.0f;
+
+// ç¼–ç å™¨èåˆçš„åèˆªè§’ (rad)
+#if USE_ENCODER_FOR_YAW_FUSION
+static float encoder_yaw = 0.0f;
+#endif
+
+// Mahony æ»¤æ³¢å¢ç›Š
+#define TWO_KP  (2.0f * 0.8f)    // æ¯”ä¾‹å¢ç›Š
+#define TWO_KI  (2.0f * 0.010f)  // ç§¯åˆ†å¢ç›Š
+
+// å¡å°”æ›¼æ»¤æ³¢å™¨å‚æ•°
+#define Q_BIAS_Z  0.0001f    // è¿‡ç¨‹å™ªå£° (é™€èºä»ªé›¶åç¼“å˜)
+#define R_BIAS_Z  0.005f      // æµ‹é‡å™ªå£° (é™€èºä»ªåŸå§‹æ•°æ®å™ªå£°)
+
+/* ---------- å¿«é€Ÿå¹³æ–¹æ ¹å€’æ•° ---------- */
+static inline float inv_sqrt(float x) {
+    float halfx = 0.5f * x;
+    float y = x;
+    long i = *(long*)&y;
+    i = 0x5f3759df - (i >> 1);
+    y = *(float*)&i;
+    y = y * (1.5f - (halfx * y * y));
+    return y;
+}
+
+/* ---------- IMU åˆå§‹åŒ–ä¸æ ¡å‡† ---------- */
 int8 IMU_Init(void)
 {
     return imu660ra_init();
@@ -18,162 +62,311 @@ int8 IMU_Init(void)
 float IMU_Check(void)
 {
     int sum_z = 0;
-    for (int i = 0; i < 1000; i++)
+    for (int i = 0; i < 200; i++)
     {
         imu660ra_get_gyro();
         sum_z += imu660ra_gyro_z;
+        system_delay_ms(10);
     }
-    err_z = sum_z / 500.0000;
-    return err_z;
+    float raw_mean = sum_z / 200.0f;
+    // å°†åŸå§‹å¹³å‡å€¼è½¬æ¢ä¸º rad/sï¼Œä½œä¸ºåˆå§‹é™€èºä»ªé›¶å
+    initial_gyro_bias_z = imu660ra_gyro_transition(raw_mean) * (M_PI / 180.0f);
+    return initial_gyro_bias_z;
+}
+
+void IMU_ReInit(void)
+{
+    // 1. è·å–å½“å‰åèˆªè§’ (rad)
+    float yaw = atan2f(2.0f * (q0 * q3 + q1 * q2),
+        1.0f - 2.0f * (q2 * q2 + q3 * q3));
+
+    // 2. å°†å››å…ƒæ•°ç»• Z è½´æ—‹è½¬ -yaw ä»¥é‡ç½®åèˆª
+    float half_yaw = yaw * 0.5f;
+    float cos_half = cosf(half_yaw);
+    float sin_half = -sinf(half_yaw);
+
+    // 3. æ›´æ–°å››å…ƒæ•°
+    float q0_old = q0, q1_old = q1, q2_old = q2, q3_old = q3;
+    q0 = cos_half * q0_old - sin_half * q3_old;
+    q1 = cos_half * q1_old - sin_half * q2_old;
+    q2 = cos_half * q2_old + sin_half * q1_old;
+    q3 = cos_half * q3_old + sin_half * q0_old;
+
+    // 4. å½’ä¸€åŒ–
+    float norm = 1.0f / sqrtf(q0 * q0 + q1 * q1 + q2 * q2 + q3 * q3);
+    q0 *= norm; q1 *= norm; q2 *= norm; q3 *= norm;
+
+    // 5. é‡ç½®ç§¯åˆ†é¡¹å’Œè¿åŠ¨çŠ¶æ€
+    integral_fbx = 0.0f;
+    integral_fby = 0.0f;
+    motion_state.current_angle = 0.0f;
+
+    // 6. é‡ç½®è¿ç»­åèˆªè§’å’Œåˆå§‹åŒ–æ ‡å¿—
+    continuous_yaw = 0.0f;
+    prev_wrapped_yaw = 0.0f;
+    yaw_initialized = false;
+
+    locked_yaw = 0.0f;
+
+    // 7. é‡ç½®ç¼–ç å™¨åèˆªè§’
+#if USE_ENCODER_FOR_YAW_FUSION
+    encoder_yaw = 0.0f;
+#endif
 }
 
 /**
- * @brief »ùÓÚÍÓÂİÒÇºÍ¼ÓËÙ¶È¼ÆÊı¾İµÄÆ«º½½Ç»ı·Ö¸üĞÂº¯Êı£¨ÓÅ»¯°æ±¾£©
+ * @brief å§¿æ€æ›´æ–°ï¼ˆå››å…ƒæ•°ï¼ŒMahony + KFé›¶åä¼°è®¡ + é™æ­¢yawé”å®šï¼‰
  *
- * ¸Ãº¯ÊıÍ¨¹ıÈÚºÏ IMU µÄÍÓÂİÒÇºÍ¼ÓËÙ¶È¼ÆÊı¾İ£¬¼ÆËã²¢¸üĞÂÔØÌåµÄÆ«º½½Ç£¨yaw angle£©¡£
- * °üº¬ÍÓÂİÒÇÁãÆ«¹À¼ÆºÍ²¹³¥¹¦ÄÜ£¬ÔÚ¾²Ö¹×´Ì¬ÏÂ×Ô¶¯¸üĞÂ Z ÖáÍÓÂİÒÇÆ«ÖÃ¡£
+ * æ³¨æ„äº‹é¡¹ï¼š
+ * é™æ­¢åˆ¤å®šæ¡ä»¶ï¼šåŠ é€Ÿåº¦æ¨¡é•¿æ¥è¿‘1gï¼ˆè¯¯å·®å°äº0.015gï¼‰ä¸”é™€èºä»ªå„è½´è¡¥å¿åè¾“å‡ºå°äº0.03 rad/s (çº¦1.7Â°/s)ï¼Œ
+ *              MEMSé™€èºä»ªé›¶åå™ªå£°è¾ƒå¤§ï¼ŒKFç”¨äºä¼°è®¡ Z è½´é›¶åä»¥ä¿®æ­£ gz_corrï¼Œé¿å…é•¿æ—¶é—´æ¼‚ç§»ã€‚
+ * 1. é™æ­¢æ—¶è¿›è¡Œé›¶åä¼°è®¡å’Œåèˆªè§’é”å®šã€‚è‹¥é™æ­¢æ—¶é—´è¶…è¿‡é˜ˆå€¼ï¼Œåˆ™KFæ›´æ–° Z è½´é›¶åï¼Œå¹¶å°† gz_corr ç½®é›¶ï¼Œ
+ *    åŒæ—¶é”å®šå½“å‰åèˆªè§’ï¼Œé˜»æ­¢åèˆªæ¼‚ç§»ã€‚æœŸé—´ Roll/Pitch ä»æ­£å¸¸æ›´æ–°ã€‚
+ * 2. è‹¥æ£€æµ‹åˆ°è¿åŠ¨ï¼Œåˆ™è§£é™¤åèˆªé”å®šï¼Œæ­£å¸¸è¿›è¡Œåèˆªç§¯åˆ†ã€‚
+ * 3. IMU_ReInit ç”¨äºé‡ç½®åèˆªï¼Œstatic_time é‡ç´¯è®¡ã€‚
+ * 4. R_BIAS_Z ç”¨äº KF æµ‹é‡æ›´æ–°ã€‚
  *
- * @param imu IMU ´«¸ĞÆ÷Êı¾İÖ¸Õë£¬°üº¬ÈıÖáÍÓÂİÒÇºÍÈıÖá¼ÓËÙ¶È¼ÆÔ­Ê¼Êı¾İ
- *            - gyro_x/y/z: ÍÓÂİÒÇÈıÖáÔ­Ê¼Êı¾İ£¨µ¥Î»£ºdeg/s£©
- *            - accel_x/y/z: ¼ÓËÙ¶È¼ÆÈıÖáÔ­Ê¼Êı¾İ
- * @param dt »ı·ÖÊ±¼ä²½³¤£¨µ¥Î»£ºÃë£©£¬±ØĞëÎªÕıÊı
- *
- * @return float ¸üĞÂºóµÄÆ«º½½Ç½Ç¶ÈÖµ£¨µ¥Î»£º»¡¶È£©
- *         ·µ»Ø -1 ±íÊ¾²ÎÊı´íÎó£¨imu Îª¿ÕÖ¸Õë»ò dt ·ÇÕıÊı£©
- *
- * @note º¯ÊıÄÚ²¿Ê¹ÓÃ¾²Ì¬±äÁ¿ z_angle ±£´æÀÛ»ıµÄÆ«º½½Ç
- *       ¾²Ö¹¼ì²âÌõ¼ş£º¼ÓËÙ¶È½Ó½ü 1g ÇÒ XY Öá½ÇËÙ¶ÈĞ¡ÓÚ 1 rad/s
+ * @param imu    IMU æ•°æ®ç»“æ„ï¼ŒåŒ…å«åŠ é€Ÿåº¦å’Œé™€èºä»ªåŸå§‹å€¼
+ * @param z_omega   è¾“å‡ºæ—‹è½¬è§’é€Ÿåº¦ï¼ˆæœ¬å‡½æ•°æœªä½¿ç”¨ï¼Œç½®0ï¼‰
+ * @param dt     é‡‡æ ·å‘¨æœŸ (s)
+ * @return float å½“å‰è¿ç»­åèˆªè§’ (è§’åº¦åˆ¶)
  */
-float attitude_update_quat_yaw_integrate_optimized(sensor_imu_t *imu, float *z_omega, float dt)
+float attitude_update_quat_yaw_integrate_optimized(sensor_imu_t* imu, float* z_omega, float dt)
 {
-    static float z_angle = 0;
-    if (imu == NULL || dt <= 0.0f)
-        return -1;
+    if (imu == NULL || dt <= 0.0f) return 0.0f;
 
-    if (!kalman_initialized)
-    {
-        kalman_gyro_init(&kalman_gyro_z, 0.001f, 1.0f);
-        kalman_initialized = 1;
-    }
+    /* --- 1. è¯»å–å¹¶è½¬æ¢ IMU æ•°æ® --- */
+    // é™€èºä»ªï¼šåŸå§‹å€¼è½¬æ¢ä¸º rad/s
+    float gx = imu660ra_gyro_transition(imu->gyro_x) * (M_PI / 180.0f);
+    float gy = imu660ra_gyro_transition(imu->gyro_y) * (M_PI / 180.0f);
+    float gz = imu660ra_gyro_transition(imu->gyro_z) * (M_PI / 180.0f);
 
-    float gx = imu660ra_gyro_transition(imu->gyro_x);
-    float gy = imu660ra_gyro_transition(imu->gyro_y);
-    float gz = imu660ra_gyro_transition(imu->gyro_z);
-
+    // åŠ é€Ÿåº¦ï¼šåŸå§‹å€¼è½¬æ¢ä¸º g
     float ax = imu660ra_acc_transition(imu->accel_x);
     float ay = imu660ra_acc_transition(imu->accel_y);
     float az = imu660ra_acc_transition(imu->accel_z);
 
-    float acc_norm = sqrtf(ax * ax + ay * ay + az * az);
-    if (acc_norm > 0)
+    float acc_mag = sqrtf(ax * ax + ay * ay + az * az);
+
+    /* --- 2. åˆå§‹åŒ–é™€èºä»ªé›¶åå’ŒKF --- */
+    static bool is_first_run = true;
+    if (is_first_run)
     {
-        ax /= acc_norm;
-        ay /= acc_norm;
-        az /= acc_norm;
+        if (initial_gyro_bias_z != 0.0f) {
+            // ä½¿ç”¨ IMU_Check å¾—åˆ°çš„é›¶å
+            gyro_bias_z_static = initial_gyro_bias_z;
+            kf_bias_z = initial_gyro_bias_z;
+            P_bias_z = 0.01f;  // è¾ƒå°åæ–¹å·®ï¼Œæ›´ä¿¡ä»»åˆå§‹å€¼
+        }
+        else {
+            // å¦åˆ™ç”¨å½“å‰ gz ä½œä¸ºåˆå§‹é›¶å
+            gyro_bias_z_static = gz;
+            kf_bias_z = gz;
+            P_bias_z = 0.5f;   // è¾ƒå¤§åæ–¹å·®ï¼Œä¸ç¡®å®šæ€§é«˜
+        }
+        // åˆå§‹åŒ– X/Y è½´é›¶åä¸ºå½“å‰å€¼ï¼Œåç»­é€šè¿‡ä½é€šæ›´æ–°
+        gyro_bias_x = gx;
+        gyro_bias_y = gy;
+        kf_initialized = 1;
+        is_first_run = false;
     }
 
-    float acc_g = acc_norm;
-    if (fabsf(acc_g - 1.0f) < 0.10f && fabsf(gx) < 1.0f && fabsf(gy) < 1.0f)
+    /* --- 3. é™æ­¢æ£€æµ‹ --- */
+    // è¡¥å¿é›¶ååçš„é™€èºä»ªå€¼
+    float gz_compensated = gz - kf_bias_z;
+    float gx_compensated = gx - gyro_bias_x;
+    float gy_compensated = gy - gyro_bias_y;
+
+    // é™æ­¢åˆ¤å®šï¼šåŠ é€Ÿåº¦æ¨¡é•¿åœ¨ 1g Â± 0.015g å†…ï¼Œä¸”è¡¥å¿åçš„é™€èºä»ªå„è½´å‡å°äº 0.03 rad/s (~1.7Â°/s)
+    bool is_static_imu = (fabsf(acc_mag - 1.0f) < 0.015f) &&
+        (fabsf(gx_compensated) < 0.03f) &&
+        (fabsf(gy_compensated) < 0.03f) &&
+        (fabsf(gz_compensated) < 0.03f);
+
+#if USE_ENCODER_FOR_YAW_BIAS
+    bool is_static_encoder = (fabsf(motion_state.wheel_spd_l) < 5) &&
+        (fabsf(motion_state.wheel_spd_r) < 5);
+#else
+    bool is_static_encoder = true;
+#endif
+
+    bool is_static = is_static_imu && is_static_encoder;
+
+    /* --- 4. Zè½´é™€èºä»ªé›¶åçš„KFä¼°è®¡ --- */
+    //   å¡å°”æ›¼æ»¤æ³¢å™¨ä¼°è®¡ z è½´é™€èºä»ªé›¶å (rad/s)
+    //   é¢„æµ‹ï¼šé›¶åç¼“æ…¢å˜åŒ–
+    //   æ›´æ–°ï¼šé™æ­¢æ—¶è®¤ä¸ºé™€èºä»ªæµ‹é‡å€¼ = é›¶å + å™ªå£°
+    if (is_static)
     {
-        z_angle = kalman_gyro_filter(&kalman_gyro_z, gz, dt);
-        gyro_z_bias = kalman_gyro_get_bias(&kalman_gyro_z);
+        static_time += dt;
+        // éœ€è¦é™æ­¢è‡³å°‘ 1.0s æ‰å¼€å§‹æ›´æ–°
+        if (static_time >= 1.0f)
+        {
+            // --- X/Yè½´é›¶åé‡‡ç”¨ä¸€é˜¶ä½é€šæ»¤æ³¢æ›´æ–° ---
+            gyro_bias_x += (gx - gyro_bias_x) * 0.005f;
+            gyro_bias_y += (gy - gyro_bias_y) * 0.005f;
+
+            // --- Zè½´é›¶åä½¿ç”¨å¡å°”æ›¼æ»¤æ³¢å™¨æ›´æ–° ---
+            // Step 1 - é¢„æµ‹
+            P_bias_z += Q_BIAS_Z;
+
+            // Step 2 - æ›´æ–° (æµ‹é‡å€¼ = é›¶åçœŸå®å€¼ + å™ªå£°)
+            float K = P_bias_z / (P_bias_z + R_BIAS_Z);
+            kf_bias_z += K * (gz - kf_bias_z);
+            P_bias_z = (1.0f - K) * P_bias_z;
+
+            // åŒæ­¥é™æ€é›¶å
+            gyro_bias_z_static = kf_bias_z;
+        }
     }
     else
     {
-        z_angle += (gz - gyro_z_bias) * dt;
+        // è¿åŠ¨æ—¶ï¼šKF åªé¢„æµ‹ä¸æ›´æ–°ï¼Œé‡ç½®é™æ­¢æ—¶é—´ï¼Œè§£é™¤åèˆªé”å®š
+        static_time = 0.0f;
+        P_bias_z += Q_BIAS_Z;
+        if (P_bias_z > 1.0f) P_bias_z = 1.0f;
+        // è§£é™¤ yaw é”å®š
+        yaw_locked = false;
     }
 
-    gz -= gyro_z_bias;
-    *z_omega = gz;
-    return z_angle;
-}
+    /* --- 5. *z_omega è¾“å‡ºç½®é›¶ï¼ˆæœ¬å‡½æ•°ä¸ä½¿ç”¨ï¼‰ --- */
+    if (z_omega != NULL) {
+        *z_omega = 0.0f;
+    }
 
-void kalman_gyro_init(kalman_gyro_t *kalman, float q, float r)
-{
-    kalman->x = 0.0f;             // ³õÊ¼×´Ì¬¹À¼ÆÎª 0
-    kalman->p = 1.0f;             // ³õÊ¼Îó²îĞ­·½²î
-    kalman->q = q;                // ¹ı³ÌÔëÉùĞ­·½²î
-    kalman->r = r;                // ²âÁ¿ÔëÉùĞ­·½²î
-    kalman->k = 0.0f;             // ³õÊ¼¿¨¶ûÂüÔöÒæÎª 0
-    kalman->last_angle = 0.0f;    // ³õÊ¼½Ç¶ÈÎª 0
-    kalman->bias_estimate = 0.0f; // ³õÊ¼ÁãÆ«¹À¼ÆÎª 0
-}
+    /* --- 6. Mahony äº’è¡¥æ»¤æ³¢ï¼šåŠ é€Ÿåº¦ä¿®æ­£ Roll/Pitch --- */
+    float halfex = 0.0f;
+    float halfey = 0.0f;
 
-/**
- * @brief ÍÓÂİÒÇ¿¨¶ûÂüÂË²¨º¯Êı - ÓÃÓÚÈÚºÏÍÓÂİÒÇÊı¾İ¹À¼Æ½Ç¶ÈºÍÁãÆ«
- *
- * ¸Ãº¯ÊıÊµÏÖÁËÒ»¸ö¼ò»¯µÄ 2 ×´Ì¬¿¨¶ûÂüÂË²¨Æ÷£¬×´Ì¬±äÁ¿Îª½Ç¶ÈºÍÍÓÂİÒÇÁãÆ«¡£
- * Í¨¹ıÔ¤²âºÍ¸üĞÂÁ½¸ö½×¶Î£¬×îÓÅ¹À¼ÆÕæÊµ½Ç¶È²¢ÔÚÏß¹À¼ÆÍÓÂİÒÇÁãÆ«¡£
- *
- * @param kalman ¿¨¶ûÂüÂË²¨Æ÷×´Ì¬½á¹¹ÌåÖ¸Õë£¬°üº¬£º
- *               - x: µ±Ç°½Ç¶È¹À¼ÆÖµ
- *               - p: Îó²îĞ­·½²î
- *               - q: ¹ı³ÌÔëÉùĞ­·½²î
- *               - r: ²âÁ¿ÔëÉùĞ­·½²î
- *               - k: ¿¨¶ûÂüÔöÒæ£¨Êä³ö£©
- *               - last_angle: ÉÏÒ»Ê±¿ÌµÄ½Ç¶È¹À¼Æ
- *               - bias_estimate: ÍÓÂİÒÇÁãÆ«¹À¼ÆÖµ
- * @param gyro_z µ±Ç°Ê±¿ÌÍÓÂİÒÇ Z Öá½ÇËÙ¶È²âÁ¿Öµ£¨rad/s »ò deg/s£©
- * @param dt Ê±¼ä¼ä¸ô£¨Ãë£©£¬±ØĞë´óÓÚ 0
- *
- * @return float ÂË²¨ºóµÄ½Ç¶È¹À¼ÆÖµ
- *
- * @note Èç¹û kalman Ö¸ÕëÎª¿Õ»ò dt ·Ç·¨£¬·µ»Ø 0.0f
- */
-float kalman_gyro_filter(kalman_gyro_t *kalman, float gyro_z, float dt)
-{
-    if (kalman == NULL || dt <= 0.0f)
-        return 0.0f;
+    if (fabsf(acc_mag - 1.0f) < 0.08f)
+    {
+        float recip_norm = inv_sqrt(ax * ax + ay * ay + az * az);
+        ax *= recip_norm; ay *= recip_norm; az *= recip_norm;
 
-    // ==================== Ô¤²â½×¶Î ====================
+        float halfvx = q1 * q3 - q0 * q2;
+        float halfvy = q0 * q1 + q2 * q3;
+        float halfvz = q0 * q0 - 0.5f + q3 * q3;
 
-    // ×´Ì¬Ô¤²â£ºÊ¹ÓÃÍÓÂİÒÇÊı¾İÔ¤²âÏÂÒ»Ê±¿ÌµÄ½Ç¶È
-    // angle_pred = last_angle + (gyro_z - bias_estimate) * dt
-    float angle_pred = kalman->last_angle + (gyro_z - kalman->bias_estimate) * dt;
-    float bias_pred = kalman->bias_estimate; // ¼ÙÉèÁãÆ«²»±ä
+        halfex = (ay * halfvz - az * halfvy);
+        halfey = (az * halfvx - ax * halfvz);
 
-    // Ğ­·½²îÔ¤²â£ºP = A * P * A^T + Q
-    // ¼ò»¯Îª 2x2 ¾ØÕóÔËËã
-    float p00_pred = kalman->p + kalman->q; // P[0][0] µÄÔ¤²â
-    // float p01_pred = kalman->p;             // P[0][1] µÄÔ¤²â£¨¼ò»¯£©
-    float p10_pred = kalman->p;             // P[1][0] µÄÔ¤²â£¨¼ò»¯£©
-    // float p11_pred = kalman->p + kalman->q; // P[1][1] µÄÔ¤²â
+        // ç§¯åˆ†é¡¹æ›´æ–°ï¼Œå¹¶é™å¹…
+        integral_fbx += TWO_KI * halfex * dt;
+        integral_fby += TWO_KI * halfey * dt;
 
-    // ==================== ¸üĞÂ½×¶Î ====================
+        float max_int = 0.1f;
+        if (integral_fbx > max_int)  integral_fbx = max_int;
+        if (integral_fbx < -max_int) integral_fbx = -max_int;
+        if (integral_fby > max_int)  integral_fby = max_int;
+        if (integral_fby < -max_int) integral_fby = -max_int;
+    }
 
-    // ¼ÆËã¿¨¶ûÂüÔöÒæ£ºK = P * H^T * (H * P * H^T + R)^(-1)
-    // ÓÉÓÚ H = [1, 0]£¬¼ò»¯Îª£º
-    float s = p00_pred + kalman->r; // ĞÂÏ¢Ğ­·½²î S = H * P * H^T + R
-    float k0 = p00_pred / s;        // K[0] = P[0][0] / S
-    float k1 = p10_pred / s;        // K[1] = P[1][0] / S
+    /* --- 7. å››å…ƒæ•°æ›´æ–°ï¼šèåˆä¿®æ­£åçš„è§’é€Ÿåº¦ --- */
+    float gx_corr = gx - gyro_bias_x + TWO_KP * halfex + integral_fbx;
+    float gy_corr = gy - gyro_bias_y + TWO_KP * halfey + integral_fby;
+    float gz_corr = gz - kf_bias_z;   // ä½¿ç”¨KFä¼°è®¡çš„é›¶åè¿›è¡Œè¡¥å¿
 
-    // ½Ç¶È¹Û²âÖµ£¨ÕâÀïÖ±½ÓÓÃÔ¤²âÖµ×÷Îª"¹Û²â"£¬ÒòÎªÍÓÂİÒÇÌá¹©µÄÊÇ½ÇËÙ¶È£©
-    float z_observed = angle_pred;
+    // é™æ­¢ä¸€æ®µæ—¶é—´åï¼Œé˜»æ­¢åèˆªæ¼‚ç§»ï¼š
+    //   1. å°† gz_corr ç½®é›¶ï¼Œä»è€Œåœæ­¢åèˆªè§’æ›´æ–°
+    //   2. é”å®šå½“å‰è¿ç»­åèˆªè§’ï¼Œé˜²æ­¢å› å™ªå£°ç´¯ç§¯è€Œæ¼‚ç§»
+    if (is_static && static_time >= 0.5f) {
+        gz_corr = 0.0f;
+        if (!yaw_locked && yaw_initialized) {
+            // è®°å½•é”å®šæ—¶çš„åèˆªè§’
+            locked_yaw = continuous_yaw;
+            yaw_locked = true;
+        }
+    }
 
-    // ×´Ì¬¸üĞÂ£ºx = x_pred + K * (z - H * x_pred)
-    float innovation = z_observed - angle_pred; // ĞÂÏ¢
-    kalman->x = angle_pred + k0 * innovation;
-    kalman->bias_estimate = bias_pred + k1 * innovation;
+    // åŠè§’å¢é‡
+    gx_corr *= 0.5f * dt;
+    gy_corr *= 0.5f * dt;
+    gz_corr *= 0.5f * dt;
 
-    // Ğ­·½²î¸üĞÂ£ºP = (I - K * H) * P
-    kalman->p = (1.0f - k0) * p00_pred;
+    // ä¸€é˜¶é¾™æ ¼åº“å¡”æ³•æ›´æ–°å››å…ƒæ•°
+    float qa = q0, qb = q1, qc = q2, qd = q3;
+    q0 += -qb * gx_corr - qc * gy_corr - qd * gz_corr;
+    q1 += qa * gx_corr + qc * gz_corr - qd * gy_corr;
+    q2 += qa * gy_corr - qb * gz_corr + qd * gx_corr;
+    q3 += qa * gz_corr + qb * gy_corr - qc * gx_corr;
 
-    // ±£´æ×´Ì¬ÓÃÓÚÏÂÒ»´Îµü´ú
-    kalman->last_angle = kalman->x;
-    kalman->k = k0; // ±£´æ¿¨¶ûÂüÔöÒæÓÃÓÚµ÷ÊÔ
+    // å½’ä¸€åŒ–å››å…ƒæ•°
+    float norm = inv_sqrt(q0 * q0 + q1 * q1 + q2 * q2 + q3 * q3);
+    q0 *= norm; q1 *= norm; q2 *= norm; q3 *= norm;
 
-    return kalman->x;
-}
+    /* --- 8. è¿ç»­åèˆªè§’è§£ç®— --- */
+    float wrapped_yaw = atan2f(2.0f * (q0 * q3 + q1 * q2),
+        1.0f - 2.0f * (q2 * q2 + q3 * q3));
 
-/**
- * @brief »ñÈ¡¿¨¶ûÂüÂË²¨Æ÷µÄÍÓÂİÒÇÁãÆ«¹À¼ÆÖµ
- *
- * @param kalman Ö¸Ïò¿¨¶ûÂüÂË²¨Æ÷×´Ì¬½á¹¹ÌåµÄÖ¸Õë
- * @return float ÍÓÂİÒÇÁãÆ«¹À¼ÆÖµ£¬Èç¹ûÊäÈëÖ¸ÕëÎª NULL Ôò·µ»Ø 0.0f
- */
-float kalman_gyro_get_bias(kalman_gyro_t *kalman)
-{
-    if (kalman == NULL)
-        return 0.0f;
-    return kalman->bias_estimate;
+    if (!yaw_initialized)
+    {
+        continuous_yaw = wrapped_yaw;
+        prev_wrapped_yaw = wrapped_yaw;
+        yaw_initialized = true;
+        // è‹¥å·²å¤„äºé”å®šçŠ¶æ€ï¼Œåˆ™åŒæ­¥é”å®šåèˆªè§’
+        if (yaw_locked) {
+            locked_yaw = continuous_yaw;
+        }
+    }
+    else
+    {
+        // è®¡ç®—åŒ…è£¹è§’åº¦çš„å¢é‡
+        float delta = wrapped_yaw - prev_wrapped_yaw;
+        if (delta > M_PI)       delta -= 2.0f * M_PI;
+        else if (delta < -M_PI) delta += 2.0f * M_PI;
+
+        // åèˆªé”å®šå¤„ç†ï¼š
+        //   - æ›´æ–° prev_wrapped_yaw ä»¥ä¾¿ä¸‹æ¬¡è®¡ç®— delta
+        //   - ä¿æŒ continuous_yaw ä¸å˜ï¼Œä»è€Œå®ç°åèˆªå†»ç»“
+        if (yaw_locked)
+        {
+            // ç”±äºé™æ­¢æœŸé—´å››å…ƒæ•°å¯èƒ½å›  Roll/Pitch æ›´æ–°è€Œäº§ç”Ÿå¾®å°åèˆªæ¼‚ç§»ï¼Œ
+            // éœ€è¦é€šè¿‡æ—‹è½¬å››å…ƒæ•°è¡¥å¿æ‰è¯¥æ¼‚ç§»ï¼Œç¡®ä¿åèˆªè§’ä¸å˜ã€‚
+            float yaw_drift = wrapped_yaw - prev_wrapped_yaw;
+            // è§’åº¦å½’ä¸€åŒ–
+            if (yaw_drift > M_PI)       yaw_drift -= 2.0f * M_PI;
+            else if (yaw_drift < -M_PI) yaw_drift += 2.0f * M_PI;
+
+            if (fabsf(yaw_drift) > 1e-7f) {
+                // å°†å››å…ƒæ•°ç»• Z è½´æ—‹è½¬ -yaw_drift ä»¥æŠµæ¶ˆæ¼‚ç§»
+                float half_drift = -yaw_drift * 0.5f;
+                float ch = cosf(half_drift);
+                float sh = sinf(half_drift);
+                float q0_t = q0, q1_t = q1, q2_t = q2, q3_t = q3;
+                q0 = ch * q0_t - sh * q3_t;
+                q1 = ch * q1_t - sh * q2_t;
+                q2 = ch * q2_t + sh * q1_t;
+                q3 = ch * q3_t + sh * q0_t;
+                // å½’ä¸€åŒ–
+                norm = inv_sqrt(q0 * q0 + q1 * q1 + q2 * q2 + q3 * q3);
+                q0 *= norm; q1 *= norm; q2 *= norm; q3 *= norm;
+            }
+
+            // æ›´æ–° prev_wrapped_yaw ä¸ºä¿®æ­£åçš„åŒ…è£¹è§’åº¦ï¼Œç¡®ä¿ä¸‹æ¬¡ delta ä¸ºé›¶
+            prev_wrapped_yaw = atan2f(2.0f * (q0 * q3 + q1 * q2),
+                1.0f - 2.0f * (q2 * q2 + q3 * q3));
+            // continuous_yaw ä¿æŒä¸å˜
+        }
+        else
+        {
+            continuous_yaw += delta;
+            prev_wrapped_yaw = wrapped_yaw;
+        }
+    }
+
+    /* --- 9. ç¼–ç å™¨åèˆªèåˆ (å¯é€‰) --- */
+    // ä½¿ç”¨è½®é€Ÿç¼–ç å™¨å¯¹åèˆªè§’è¿›è¡Œæ ¡æ­£ï¼Œä»¥å‡è½»IMUæ¼‚ç§»
+    // ä»…åœ¨è½®å­è½¬åŠ¨æ—¶èåˆ
+#if USE_ENCODER_FOR_YAW_FUSION
+    encoder_yaw += motion_state.current_wheel2omega * dt;
+
+    if (fabsf(motion_state.current_wheel2omega) > ENCODER_YAW_MIN_OMEGA) {
+        // æŒ‡æ•°åŠ æƒï¼šcontinuous_yaw = (1-w)*continuous_yaw + w*encoder_yaw
+        float yaw_error = encoder_yaw - continuous_yaw;
+        continuous_yaw += yaw_error * ENCODER_YAW_WEIGHT;
+    }
+#endif
+
+    // è¿”å›è§’åº¦åˆ¶åèˆªè§’
+    return -continuous_yaw * (180.0f / M_PI);
 }

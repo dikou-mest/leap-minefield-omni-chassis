@@ -1,6 +1,5 @@
 #include "debug.h"
 
-void led_test(void);
 void key_test(void);
 void buzzer_test(void);
 void adc_test(void);
@@ -14,90 +13,74 @@ void imu660_test(void);
 void kinematics_test(void);
 void angle_pid_test(void);
 void overall_pid_test(void);
-void kalman_gyro_test(void);
 void can_receive_test(void);
 void display_test(void);
 void flash_test(void);
+void distance_test(void);
+
+
 
 void cyt4bb7_test(test_type type)
 {
     switch (type)
     {
     case TEST_UART:
-        printf("hello_world\r\n"); // ´®¿Ú²âÊÔ
-        break;
-    case TEST_LED:
-        led_test(); // LED²âÊÔ
+        printf("hello_world\r\n"); // ä¸²å£æ‰“å°æµ‹è¯•
         break;
     case TEST_KEY:
-        key_test(); // °´¼ü²âÊÔ
+        key_test(); // æŒ‰é”®åŠŸèƒ½æµ‹è¯•
         break;
     case TEST_BUZZER:
-        buzzer_test(); // ·äÃùÆ÷²âÊÔ
+        buzzer_test(); // èœ‚é¸£å™¨å‘å£°æµ‹è¯•
         break;
     case TEST_ADC:
-        adc_test(); // ADC²âÊÔ
+        adc_test(); // ADCç”µå‹é‡‡æ ·æµ‹è¯•
         break;
     case TEST_BLE:
-        bluetooth_test(); // À¶ÑÀ²âÊÔ
+        bluetooth_test(); // è“ç‰™æ— çº¿é€šä¿¡æµ‹è¯•
         break;
     case TEST_ENCODER:
-        encoder_test(); // ±àÂëÆ÷²âÊÔ
+        encoder_test(); // ç¼–ç å™¨æµ‹é€Ÿä¸è®¡æ•°å€¼æµ‹è¯•
         break;
     case TEST_MOTOR:
-        motor_test(); // µç»ú²âÊÔ
+        motor_test(); // ç”µæœºé©±åŠ¨è½¬å‘ä¸PWMæµ‹è¯•
         break;
     case B_TEST_RATE_PID:
-        back_rate_pid_test(); // ËÙ¶ÈPID²âÊÔ
+        back_rate_pid_test(); // åè½®é€Ÿåº¦ç¯PIDé—­ç¯æµ‹è¯•
         break;
     case R_TEST_RATE_PID:
-        right_rate_pid_test();
+        right_rate_pid_test(); // å³è½®é€Ÿåº¦ç¯PIDé—­ç¯æµ‹è¯•
         break;
     case L_TEST_RATE_PID:
-        left_rate_pid_test();
+        left_rate_pid_test(); // å·¦è½®é€Ÿåº¦ç¯PIDé—­ç¯æµ‹è¯•
         break;
     case TEST_IMU:
-        imu660_test();
+        imu660_test(); // IMU660RA å§¿æ€ä¸é™€èºä»ªæµ‹è¯•
         break;
     case TEST_KINEMATICS:
-        kinematics_test();
+        kinematics_test(); // åº•ç›˜ä¸‰è½®é€†è¿åŠ¨å­¦è§£ç®—æµ‹è¯•
         break;
     case TEST_ANGLE_PID:
-        angle_pid_test();
+        angle_pid_test(); // åèˆªè§’é—­ç¯PIDæ§åˆ¶æµ‹è¯•
         break;
     case TEST_OVERALL_PID:
-        overall_pid_test();
-        break;
-    case TEST_KALMAN_GYRO:
-        kalman_gyro_test();
+        overall_pid_test(); // æ•´è½¦å…¨å±€ä½ç½®/é€Ÿåº¦PIDé—­ç¯æµ‹è¯•
         break;
     case TEST_CAN:
-        can_receive_test();
+        can_receive_test(); // CANé€šä¿¡æ¥æ”¶æŒ‡ä»¤æµ‹è¯•
         break;
     case TEST_DISPLAY:
-        display_test();
+        display_test(); // TFT180å±å¹•æ˜¾ç¤ºæµ‹è¯•
         break;
     case TEST_FLASH:
-        flash_test();
+        flash_test(); // Flashå‚æ•°å­˜å‚¨ä¸è¯»å–æ¢å¤æµ‹è¯•
+        break;
+    case TEST_DISTANCE:
+        distance_test(); // é‡Œç¨‹è®¡æ¨ç®—ç´¯è®¡ä½ç§»æµ‹è¯•
         break;
     default:
         printf("Invalid test type\r\n");
     }
-}
-
-void led_test(void)
-{
-    static uint8 pin = 1, init_flag = 0;
-    if (!init_flag)
-        hal_gpio_init(5);
-    hal_led_set(0, pin);
-    system_delay_ms(500);
-    hal_led_set(1, pin);
-    system_delay_ms(500);
-    hal_led_set(2, pin);
-    system_delay_ms(500);
-    pin = !pin;
-    init_flag = 1;
 }
 
 void key_test(void)
@@ -163,46 +146,69 @@ void bluetooth_test(void)
     system_delay_ms(500);
 }
 
-void encoder_test(void) // ÓÃÓÚ²âÊÔºóÂÖ
+// è½®ç³»ç¼–ç å™¨é¡ºåºï¼šå·¦è½®ã€åè½®ã€å³è½®
+void encoder_test(void) // ç¼–ç å™¨é‡‡é›†ä¸çº¿é€Ÿåº¦/è§’é€Ÿåº¦è§£ç®—æµ‹è¯•
 {
 
     static uint8 init_flag = 0;
-    static float angle = 0;
-    static float speed = 0;
-    float omega = 0;
+    static float angle_l = 0, angle_r = 0, angle_b = 0;
+    static float speed_l = 0, speed_r = 0, speed_b = 0;
+    float omega_l = 0, omega_r = 0, omega_b = 0;
     if (!init_flag)
         hal_encoder_init();
     // mw_motion_update_wheel_speed();
     // printf("speed_b : %.2f\r\n", motion_state.wheel_spd_b);
 
-    int encoder_l = hal_encoder_get_count_left();                                          // »ñÈ¡±àÂëÆ÷µÄÂö³åÊı
-    omega = encoder_l * 360.0000 / (46.8 * 10.57 * PIT_TIMER);                              // ½ÇËÙ¶È = Âö³åÊı * 360 / (¼õËÙ±È * ·Ö±æÂÊ * ·ÖÆµÊı * PIT_TIMER)(o/ms)
-    speed = (float)(encoder_l * 2 * PI * WHEEL_R * 1000 / (46.8 * 10.57 * 1 * PIT_TIMER)); // ÏßËÙ¶Èmm/s
-    angle += omega * PIT_TIMER;
-    printf("angle : %f ,omega: %f ,speed = %f\r\n", angle, omega, speed);
-    char test[64] = { 0 };
-    sprintf(test, "speed = %f\r\n", speed);
-    ble6a20_send_string(test);
+    int encoder_l = hal_encoder_get_count_left();                                          // è·å–å·¦è½®ç¼–ç å™¨åŸå§‹è®¡æ•°å€¼
+    int encoder_b = hal_encoder_get_count_back();                                          // è·å–åè½®ç¼–ç å™¨åŸå§‹è®¡æ•°å€¼
+    int encoder_r = hal_encoder_get_count_right();                                         // è·å–å³è½®ç¼–ç å™¨åŸå§‹è®¡æ•°å€¼
+
+    speed_l = (float)(encoder_l * 2 * PI * WHEEL_R * 1000 / (4 * 1024 * 1 * PIT_TIMER)); // å·¦è½®çº¿é€Ÿåº¦ mm/s
+    omega_l = encoder_l * 360.0000 / (4 * 1024 * 1 * PIT_TIMER);                             // å·¦è½®è§’é€Ÿåº¦ = è®¡æ•°å€¼ * 360 / (ç¼–ç å™¨çº¿æ•° * 4å€é¢‘ * å‡é€Ÿæ¯” * PIT_TIMER) (deg/ms)
+    angle_l += omega_l * PIT_TIMER;
+
+    speed_r = (float)(encoder_r * 2 * PI * WHEEL_R * 1000 / (4 * 1024 * 1 * PIT_TIMER)); // å³è½®çº¿é€Ÿåº¦ mm/s
+    omega_r = encoder_r * 360.0000 / (4 * 1024 * 1 * PIT_TIMER);                             // å³è½®è§’é€Ÿåº¦ = è®¡æ•°å€¼ * 360 / (ç¼–ç å™¨çº¿æ•° * 4å€é¢‘ * å‡é€Ÿæ¯” * PIT_TIMER) (deg/ms)
+    angle_r += omega_r * PIT_TIMER;
+
+    speed_b = (float)(encoder_b * 2 * PI * WHEEL_R * 1000 / (4 * 1024 * 1 * PIT_TIMER)); // åè½®çº¿é€Ÿåº¦ mm/s
+    omega_b = encoder_b * 360.0000 / (4 * 1024 * 1 * PIT_TIMER);                             // åè½®è§’é€Ÿåº¦ = è®¡æ•°å€¼ * 360 / (ç¼–ç å™¨çº¿æ•° * 4å€é¢‘ * å‡é€Ÿæ¯” * PIT_TIMER) (deg/ms)
+    angle_b += omega_b * PIT_TIMER;
+
+
+
+    printf("l:angle : %f ,speed = %f ,dis = %f\r\n", angle_l, speed_l, angle_l * WHEEL_R);
+    printf("r:angle : %f ,speed = %f ,dis = %f\r\n", angle_r, speed_r, angle_r * WHEEL_R);
+    printf("b:angle : %f ,speed = %f ,dis = %f\r\n\r\n\r\n", angle_b, speed_b, angle_b * WHEEL_R);
     system_delay_ms(PIT_TIMER);
     init_flag = 1;
 }
 
+// ç”µæœºæµ‹è¯•ï¼šå·¦è½®ã€åè½®ã€å³è½®ä¾æ¬¡è½¬åŠ¨
 void motor_test(void)
 {
     static uint8 init_flag = 0;
-    static int temp = -1000;
+    static int temp = 2000;
     if (!init_flag)
         hal_motor_init();
-    hal_motor_set_duty_left(10000);
-    // hal_motor_set_duty_back(7000);
-    // hal_motor_set_duty_right(7000);
+    hal_motor_set_duty_left(2000);
+    system_delay_ms(500);
+    hal_motor_set_duty_left(0);
+    hal_motor_set_duty_back(2000);
+    system_delay_ms(500);
+    hal_motor_set_duty_back(0);
+    hal_motor_set_duty_right(2000);
+    system_delay_ms(500);
+    hal_motor_set_duty_right(0);
+    system_delay_ms(2000);
+
     printf("duty : %d\r\n", temp);
     // temp -= 2000;
-    // system_delay_ms(500);
+    system_delay_ms(500);
     init_flag = 1;
 }
 
-// ÂÖ×Ó×ª¶¯ÒÔË³Ê±Õë×ª¶¯ÎªÕı·½Ïò
+// åè½®å•è½®å¢é‡å¼é€Ÿåº¦é—­ç¯ PID æµ‹è¯•
 void back_rate_pid_test(void)
 {
     static uint8 init_flag = 0;
@@ -211,21 +217,20 @@ void back_rate_pid_test(void)
         mw_motion_init();
         hal_encoder_init();
         hal_motor_init();
-        motion_state.wheel_tar_b = -400; // ×î´ó500mm/s
+        motion_state.wheel_tar_b = 1000;
     }
-    // ¼ÆËãÂÖËÙ PID Êä³öwheel_spd_l
-    // ½«¼ÆËãµÃµ½µÄ PWM Õ¼¿Õ±ÈÊä³öµ½µç»ú
     mw_motion_update_wheel_speed();
-    float pid_out = pid_update_incremental(&speed_pid_b, motion_state.wheel_tar_b, motion_state.wheel_spd_b);
+    float ff_b = K_FEEDFORWARD * motion_state.wheel_tar_b;
+
     motion_state.motor_duty_b += pid_update_incremental(&speed_pid_b, motion_state.wheel_tar_b, motion_state.wheel_spd_b);
-    hal_motor_set_duty_back(motion_state.motor_duty_b); // ÔöÁ¿Ê½»ı·ÖÏŞ·ùÎ»ÓÚ¸Äº¯ÊıÄÚ²¿
-    // char text[20];
-    // sprintf(text, "%.2f\r\n", motion_state.wheel_spd_b);
-    // hal_ble_send_string(text);
-    printf("%.2f,%.2f,%.2f\r\n", motion_state.wheel_spd_b, motion_state.wheel_tar_b, (float)motion_state.motor_duty_b);
+    hal_motor_set_duty_back((int32)(ff_b + motion_state.motor_duty_b));
+
+    printf("%.2f,%.2f,%.2f\r\n", motion_state.wheel_spd_b, motion_state.wheel_tar_b, (float)(motion_state.motor_duty_b + ff_b));
     system_delay_ms(PIT_TIMER);
     init_flag = 1;
 }
+
+// å·¦è½®å•è½®å¢é‡å¼é€Ÿåº¦é—­ç¯ PID æµ‹è¯•
 void left_rate_pid_test(void)
 {
     static uint8 init_flag = 0;
@@ -234,20 +239,34 @@ void left_rate_pid_test(void)
         mw_motion_init();
         hal_encoder_init();
         hal_motor_init();
-        motion_state.wheel_tar_l = -300.00; // ×î´ó500mm/s
+        motion_state.wheel_tar_l = 700.00; // è®¾å®šç›®æ ‡é€Ÿåº¦ 700mm/s
     }
-    // ¼ÆËãÂÖËÙ PID Êä³öwheel_spd_l
-    // ½«¼ÆËãµÃµ½µÄ PWM Õ¼¿Õ±ÈÊä³öµ½µç»ú
+    // è½®é€Ÿæ›´æ–°ä¸å¢é‡å¼ PID è®¡ç®—
+    // è®¡ç®—å‰é¦ˆå¹¶è¾“å‡ºç”µæœº PWM
     mw_motion_update_wheel_speed();
+    float ff_l = K_FEEDFORWARD * motion_state.wheel_tar_l;
+
+    // // å¤§åå·®åˆ†æ®µå‰é¦ˆæ§åˆ¶ï¼ˆè°ƒè¯•å¤‡ç”¨ï¼‰
+    // if (fabs(motion_state.wheel_spd_l - motion_state.wheel_tar_l) > fabs(motion_state.wheel_tar_l * 0.50f))
+    // {
+    //     hal_motor_set_duty_left((int32)(ff_l));
+    // }
+    // else
+    // {
     motion_state.motor_duty_l += pid_update_incremental(&speed_pid_l, motion_state.wheel_tar_l, motion_state.wheel_spd_l);
-    hal_motor_set_duty_left(motion_state.motor_duty_l);
+    hal_motor_set_duty_left((int32)(ff_l + motion_state.motor_duty_l));
+    // }
+
+
     // char text[20];
     // sprintf(text, "%.2f\r\n", motion_state.wheel_spd_b);
     // hal_ble_send_string(text);
-    printf("%.2f,%.2f,%.2f\r\n", motion_state.wheel_spd_l, motion_state.wheel_tar_l, (float)motion_state.motor_duty_l);
+    printf("%.2f,%.2f,%.2f\r\n", motion_state.wheel_spd_l, motion_state.wheel_tar_l, (float)motion_state.motor_duty_l + ff_l);
     system_delay_ms(PIT_TIMER);
     init_flag = 1;
 }
+
+// å³è½®å•è½®å¢é‡å¼é€Ÿåº¦é—­ç¯ PID æµ‹è¯•
 void right_rate_pid_test(void)
 {
     static uint8 init_flag = 0;
@@ -256,37 +275,78 @@ void right_rate_pid_test(void)
         mw_motion_init();
         hal_encoder_init();
         hal_motor_init();
-        motion_state.wheel_tar_r = -400; // ×î´ó500mm/s
+        motion_state.wheel_tar_r = 1000;
     }
-    // ¼ÆËãÂÖËÙ PID Êä³öwheel_spd_l
-    // ½«¼ÆËãµÃµ½µÄ PWM Õ¼¿Õ±ÈÊä³öµ½µç»ú
     mw_motion_update_wheel_speed();
+    float ff_r = K_FEEDFORWARD * motion_state.wheel_tar_r;
+
     motion_state.motor_duty_r += pid_update_incremental(&speed_pid_r, motion_state.wheel_tar_r, motion_state.wheel_spd_r);
-    hal_motor_set_duty_right(motion_state.motor_duty_r);
-    // char text[20];
-    // sprintf(text, "%.2f\r\n", motion_state.wheel_spd_b);
-    // hal_ble_send_string(text);
-    printf("%.2f,%.2f,%.2f\r\n", motion_state.wheel_spd_r, motion_state.wheel_tar_r, (float)motion_state.motor_duty_r);
+    hal_motor_set_duty_right((int32)(ff_r + motion_state.motor_duty_r));
+
+    printf("%.2f,%.2f,%.2f\r\n", motion_state.wheel_spd_r, motion_state.wheel_tar_r, (float)(motion_state.motor_duty_r + ff_r));
     system_delay_ms(PIT_TIMER);
     init_flag = 1;
 }
 
+/* ---------- IMU660RA å§¿æ€ä¸é›¶åæ ¡å‡†æµ‹è¯• ---------- */
 void imu660_test(void)
 {
     sensor_imu_t imu_value;
     static uint8 init_flag = 0;
+    float z_omega = 0;
+
     if (!init_flag)
     {
+        // 1. åˆå§‹åŒ– IMU
         while (IMU_Init() < 0)
         {
             printf("IMU init failed\r\n");
             if (IMU_Init() == 0)
                 break;
         }
+
+        // 2. æ£€æŸ¥ IMU è¿é€šæ€§
         IMU_Check();
+
+        // 3. æ¸…é›¶è½®é€ŸçŠ¶æ€
+        motion_state.wheel_spd_l = 0;
+        motion_state.wheel_spd_r = 0;
+        motion_state.wheel_spd_b = 0;
+        motion_state.current_wheel2omega = 0.0f;
+
+        // 4. ç­‰å¾…ä¼ æ„Ÿå™¨ä¸Šç”µç¨³å®š
+        system_delay_ms(1000);
+
+        // 5. å¾ªç¯é‡‡æ ·200æ¬¡é¢„è·‘æ”¶æ•›å§¿æ€è§£ç®—
+        for (int i = 0; i < 200; i++)
+        {
+            imu660ra_get_acc();
+            imu660ra_get_gyro();
+
+            // æ„é€  IMU ä¼ æ„Ÿå™¨æ•°æ®ç»“æ„ä½“
+            imu_value = (sensor_imu_t){
+                .accel_x = imu660ra_acc_x,
+                .accel_y = imu660ra_acc_y,
+                .accel_z = imu660ra_acc_z,
+                .gyro_x = imu660ra_gyro_x,
+                .gyro_y = imu660ra_gyro_y,
+                .gyro_z = imu660ra_gyro_z,
+            };
+            attitude_update_quat_yaw_integrate_optimized(&imu_value, &z_omega, PIT_TIMER / 1000.0f);
+            system_delay_ms(PIT_TIMER);
+        }
+
+        // 6. é‡ç½®åèˆªè§’ï¼Œè®¾å½“å‰æœå‘ä¸º 0 åº¦åˆå§‹åŸºå‡†
+        IMU_ReInit();
+
+        init_flag = 1;
     }
+
+    // 7. æ­£å¸¸å‘¨æœŸé‡‡æ ·
     imu660ra_get_acc();
     imu660ra_get_gyro();
+
+    // å¡«å……ä¼ æ„Ÿå™¨æ•°æ®
     imu_value = (sensor_imu_t){
         .accel_x = imu660ra_acc_x,
         .accel_y = imu660ra_acc_y,
@@ -294,21 +354,19 @@ void imu660_test(void)
         .gyro_x = imu660ra_gyro_x,
         .gyro_y = imu660ra_gyro_y,
         .gyro_z = imu660ra_gyro_z,
-
     };
-    float z_omega = 0;
-    float z_angle = attitude_update_quat_yaw_integrate_optimized(&imu_value, &z_omega, PIT_TIMER / 1000.000);
+
+    // å››å…ƒæ•°èåˆè§£ç®—å¾—åˆ°å½“å‰åèˆªè§’ z_angle (deg)
+    float z_angle = attitude_update_quat_yaw_integrate_optimized(&imu_value, &z_omega, PIT_TIMER / 1000.0f);
     printf("%.2f\r\n", z_angle);
     system_delay_ms(PIT_TIMER);
-    init_flag = 1;
 }
 
-// ÕûÌåËÙ¶ÈÔ¼ÊøÌõ¼ş:
+// å…¨å‘åº•ç›˜é€Ÿåº¦è¾¹ç•Œçº¦æŸéªŒè¯:
 // Vy = +- motion_state.max_speed
-// (¸ùºÅ3)/2 * Vx + 1/2Vy= +- motion_state.max_speed
-// (¸ùºÅ3)/2 * Vy + 1/2Vx= +- motion_state.max_speed
-// Ò²±ØĞëÔ¤Áô²¿·Ö¶àÓàËÙ¶È,Ê¹µÃÆä¿ÉÒÔÔ¼Êø½Ç¶È
-// Òò´Ë Vx ,Vy´«ÈëÇ°Ó¦¸ÃÒÀÕÕ¸ÄÔ¼ÊøÌõ¼ş½øĞĞ´¦Àí
+// (sqrt(3)/2) * Vx + 1/2 Vy = +- motion_state.max_speed
+// (sqrt(3)/2) * Vy + 1/2 Vx = +- motion_state.max_speed
+// éªŒè¯é€†è¿åŠ¨å­¦åˆ†é…ç»™ä¸‰è½®çš„é€Ÿåº¦æ˜¯å¦åœ¨é™é€ŸèŒƒå›´ä¹‹å†…
 void kinematics_test(void)
 {
     double vx = 500, vy = 0, omega = 0, wheel_velocity[3] = { 0 };
@@ -324,21 +382,63 @@ void kinematics_test(void)
 void angle_pid_test(void)
 {
     static uint8 init_flag = 0;
-    float angle_output = 0;
-
-    // ¸Ã²¿·ÖÎª²âµÃzÖá½Ç¶ÈÖµ
     sensor_imu_t imu_value;
+    float z_omega = 0;
+    float z_angle = 0;
+    static int num = 0;
+    static float angle_output = 0;
+    static uint8 wheel_moving = false; // è½®å­æ˜¯å¦å·²ç»è½¬åŠ¨
+    static float error_output = 0.00f;
     if (!init_flag)
     {
+        // ========== åŒ imu660_testï¼šåˆå§‹åŒ– IMU ==========
         while (IMU_Init() < 0)
+        {
             printf("IMU init failed\r\n");
+            if (IMU_Init() == 0)
+                break;
+        }
         IMU_Check();
+
+        // æ¸…è½®é€Ÿï¼ˆé˜²æ­¢æ®‹ç•™å€¼å½±å“ ZUPT é›¶é€Ÿæ›´æ–°çš„ encoder é™æ­¢åˆ¤æ–­ï¼‰
+        motion_state.wheel_spd_l = 0;
+        motion_state.wheel_spd_r = 0;
+        motion_state.wheel_spd_b = 0;
+        motion_state.current_wheel2omega = 0.0f;
+
+        system_delay_ms(1000);
+
+        // ========== åŒ imu660_testï¼š200 æ¬¡é¢„è·‘æ”¶æ•› ==========
+        for (int i = 0; i < 200; i++)
+        {
+            imu660ra_get_acc();
+            imu660ra_get_gyro();
+            imu_value = (sensor_imu_t){
+                .accel_x = imu660ra_acc_x,
+                .accel_y = imu660ra_acc_y,
+                .accel_z = imu660ra_acc_z,
+                .gyro_x = imu660ra_gyro_x,
+                .gyro_y = imu660ra_gyro_y,
+                .gyro_z = imu660ra_gyro_z,
+            };
+            attitude_update_quat_yaw_integrate_optimized(&imu_value, &z_omega, PIT_TIMER / 1000.0f);
+            system_delay_ms(PIT_TIMER);
+        }
+
+        // ========== åŒ imu660_testï¼šè®¾å½“å‰æœå‘ä¸º 0Â° ==========
+        IMU_ReInit();
+
+        // ========== åŸ angle_pid_test çš„å…¶ä½™ç¡¬ä»¶ä¸ä¸­é—´ä»¶åˆå§‹åŒ– ==========
         mw_motion_init();
         hal_encoder_init();
         hal_motor_init();
         hal_ble_init();
-        kalman_gyro_init(&kalman_z, 0.001f, 0.5f);
+        motion_state.max_speed = WHEEL_MAX_SPEED;
+
+        init_flag = 1;
     }
+
+    // ========== åŒ imu660_testï¼šè¯»å– IMU å¹¶è·å–å½“å‰èˆªå‘è§’ ==========
     imu660ra_get_acc();
     imu660ra_get_gyro();
     imu_value = (sensor_imu_t){
@@ -349,70 +449,94 @@ void angle_pid_test(void)
         .gyro_y = imu660ra_gyro_y,
         .gyro_z = imu660ra_gyro_z,
     };
-    float z_omega = 0;
-    float z_angle = attitude_update_quat_yaw_integrate_optimized(&imu_value, &z_omega, PIT_TIMER * 2 / 1000.000);
+    z_angle = attitude_update_quat_yaw_integrate_optimized(&imu_value, &z_omega, PIT_TIMER / 1000.0f);
 
-    // ¿¨¶ûÂüÂË²¨
-    imu660ra_gyro_z = (int16)((imu660ra_gyro_z / 10) * 10);
-    float filtered_angle = kalman_gyro_filter(&kalman_z, imu660ra_gyro_transition(imu660ra_gyro_z), PIT_TIMER * 2 / 1000.0f);
-    // ¸Ã²¿·ÖÎª²âµÃzÖá½Ç¶ÈÖµ
-    motion_state.current_angle = filtered_angle;                          // ½Ç¶È
-    angle_output = pid_update(&angle_pid, 0, motion_state.current_angle); // ÓÉÓÚ½Ç¶ÈÄæÊ±ÕëÎªÕı(ÍÓÂİÒÇÎ»ÖÃÔÚ±³Ãæ),ÂÖ×ÓË³Ê±ÕëÎªÕı,¹ÊĞèÒªÈ¡·´
-    // printf("%.2f,%.2f\r\n", motion_state.current_angle, angle_output);
+    // ========== è§’åº¦ç¯ä¸è½®é€Ÿç¯ä¸²çº§æ§åˆ¶é€»è¾‘ ==========
+    if (num)
+    {
+        if (fabsf(z_angle) < ANGLE_DEAD_ZONE)
+        {
+            z_angle = 0.0f;
+        }
+        // else
+        // {
+        //     error_output = ANGLE_DEAD_ZONE_OUTPUT * z_angle;
+        // }
 
-    motion_state.target_omega = angle_output; // ´«ÈëÔË¶¯½âËã
+        motion_state.current_angle = z_angle;
+        angle_output = pid_update(&angle_pid, 0, motion_state.current_angle);
+        if (fabsf(motion_state.current_angle) < 3.0f)
+        {
+            if (angle_output > 0.0f)
+                angle_output += 20.0f;
+            else
+                angle_output -= 20.0f;
+        }
+        motion_state.target_omega = angle_output;
+    }
+
     double wheel_speeds[3] = { 0 };
-    kinematics_inverse_complete(500, 500, motion_state.target_omega, WHEEL_L, WHEEL_R, wheel_speeds, (double)motion_state.max_speed); // ÂÖËÙ»·ÎŞĞèËÀÇø(ºóÂÖÏà·´·½ÏòÎªyÖá£¬Ë³Ê±Õë90¡ãÎªxÖá)
+    kinematics_inverse_complete(0, 0, motion_state.target_omega, WHEEL_L, WHEEL_R,
+        wheel_speeds, (double)motion_state.max_speed);
     motion_state.wheel_tar_l = wheel_speeds[0];
     motion_state.wheel_tar_r = wheel_speeds[1];
     motion_state.wheel_tar_b = wheel_speeds[2];
 
-    // ÂÖËÙ»·
+    // è½®é€Ÿå†…ç¯æ§åˆ¶
     mw_motion_update_wheel_speed();
-    motion_state.motor_duty_l += pid_update_incremental(&speed_pid_l, motion_state.wheel_tar_l, motion_state.wheel_spd_l);
-    motion_state.motor_duty_r += pid_update_incremental(&speed_pid_r, motion_state.wheel_tar_r, motion_state.wheel_spd_r);
-    motion_state.motor_duty_b += pid_update_incremental(&speed_pid_b, motion_state.wheel_tar_b, motion_state.wheel_spd_b);
 
-    hal_motor_set_duty_left(motion_state.motor_duty_l);
-    hal_motor_set_duty_right(motion_state.motor_duty_r);
-    hal_motor_set_duty_back(motion_state.motor_duty_b);
+    motion_state.motor_duty_l += (int32)pid_update_incremental(&speed_pid_l, motion_state.wheel_tar_l, motion_state.wheel_spd_l);
+    motion_state.motor_duty_r += (int32)pid_update_incremental(&speed_pid_r, motion_state.wheel_tar_r, motion_state.wheel_spd_r);
+    motion_state.motor_duty_b += (int32)pid_update_incremental(&speed_pid_b, motion_state.wheel_tar_b, motion_state.wheel_spd_b);
 
-    printf("%.2f,0.00\r\n", motion_state.current_angle);
-    char text[64];
-    sprintf(text, "%.2f,0.00,%.2f\r\n", motion_state.current_angle, angle_pid.kp);
-    hal_ble_send_string(text);
+    float ff_l = K_FEEDFORWARD * motion_state.wheel_tar_l;
+    float ff_r = K_FEEDFORWARD * motion_state.wheel_tar_r;
+    float ff_b = K_FEEDFORWARD * motion_state.wheel_tar_b;
 
-    // // ÒÔÏÂÎª½ÇËÙ¶È»·(ÔİÊ±²»¸ø)
-    // angle_output = 0.00f; // Ôİ¶¨¸øÄ¿±ê½ÇËÙ¶È
-    // motion_state.current_omega = z_omega;
-    // motion_state.target_omega = pid_update(&omega_pid, angle_output, motion_state.current_omega);
-    // printf("%.2f,%.2f\r\n", z_omega, motion_state.target_omega);
+    hal_motor_set_duty_left((int32)(ff_l));
+    hal_motor_set_duty_right((int32)(ff_r));
+    hal_motor_set_duty_back((int32)(ff_b));
+    // ===================================================
 
-    init_flag = 1;
-    system_delay_ms(PIT_TIMER * 2);
+
+    printf("%.2f,%.2f,%.2f,%.2f,%.2f,%.2f,%.2f,%.2f,%d,%d,%d\n",
+        motion_state.current_angle,
+        angle_output,
+        motion_state.wheel_tar_l,
+        motion_state.wheel_tar_r,
+        motion_state.wheel_tar_b,
+        motion_state.wheel_spd_l,
+        motion_state.wheel_spd_r,
+        motion_state.wheel_spd_b,
+        motion_state.motor_duty_l,
+        motion_state.motor_duty_r,
+        motion_state.motor_duty_b);
+
+    system_delay_ms(PIT_TIMER);
+    num = (num + 1) % 2;
 }
 
-void overall_pid_test(void) // distance_x ,distacne_y×ªvx,vy,×¢Òâvx, motion_state.max_speed
+// æ•´è½¦å…¨å±€ä½ç½®/é€Ÿåº¦ PID æµ‹è¯• (target_x, target_y ç»ä½ç½®ç¯äº§ç”Ÿç›®æ ‡ vx, vy é€å…¥é€†è§£)
+void overall_pid_test(void)
 {
     static uint8 init_flag = 0;
     if (!init_flag)
     {
         mw_motion_init();
-        motion_state.target_x = 3000; // ¸ÃÖµÓ¦¸ù¾İÉãÏñÍ·µÄcanÍ¨ĞÅ²»¶Ï¸üĞÂ
-        motion_state.target_y = 3000; // ¸ÃÖµÓ¦¸ù¾İÉãÏñÍ·µÄcanÍ¨ĞÅ²»¶Ï¸üĞÂ
+        motion_state.target_x = 0;   // æ¨¡æ‹Ÿç›®æ ‡ä½ç½® X (mm)
+        motion_state.target_y = 500; // æ¨¡æ‹Ÿç›®æ ‡ä½ç½® Y (mm)
     }
-    motion_state.target_vx = pid_update(&overall_pid, motion_state.target_x, 0);
-    motion_state.target_vy = pid_update(&overall_pid, motion_state.target_y, 0);
-    // µ÷½ÚÎ»ÖÃ»·pidÊ¹µÃvx,vyºÍÍÓÂİÒÇpidÊä³öµÄomegaÊäÈëµ½½âËãÊ±,vx,vy¶Ôµ×ÅÌÓ°Ïì¸ü´ó
-    // µ÷½ÚÎ»ÖÃ»·pidÊ¹µÃÊä³öµÄvx,vyÔÚ¼Ó¼õËÙÊ±ºò²»»ámax_abs_wheel_velocity >  motion_state.max_speed,Ê¹µÃpid¿ÉÒÔ×÷ÓÃÓÚ³µµÄ¼õËÙ¹ı³Ì
+    motion_state.target_vx = pid_update(&overall_pid_x, motion_state.target_x, 0);
+    motion_state.target_vy = pid_update(&overall_pid_y, motion_state.target_y, 0);
+    // ä½ç½®ç¯ PID è°ƒèŠ‚ç›®æ ‡é€Ÿåº¦ vx, vyï¼Œå¹¶é™åˆ¶å„å•è½®æœ€å¤§åˆæˆçº¿é€Ÿåº¦ä¸è¶…è¿‡ max_speedï¼Œä¿è¯åŠ å‡é€Ÿå¹³ç¨³
 
     double wheel_speeds[3] = { 0 };
-    kinematics_inverse_complete(motion_state.target_vx, motion_state.target_vy, 0, WHEEL_L, WHEEL_R, wheel_speeds, (double)motion_state.max_speed); // ÂÖËÙ»·ÎŞĞèËÀÇø(ºóÂÖÏà·´·½ÏòÎªyÖá£¬Ë³Ê±Õë90¡ãÎªxÖá)
+    kinematics_inverse_complete(motion_state.target_vx, motion_state.target_vy, 0, WHEEL_L, WHEEL_R, wheel_speeds, (double)motion_state.max_speed); // ä¸‰è½®é€†è§£è®¡ç®—ç›®æ ‡è½®é€Ÿ
     motion_state.wheel_tar_l = wheel_speeds[0];
     motion_state.wheel_tar_r = wheel_speeds[1];
     motion_state.wheel_tar_b = wheel_speeds[2];
 
-    // ÂÖËÙ»·
+    // è½®é€Ÿå†…ç¯è·Ÿè¸ª
     mw_motion_update_wheel_speed();
     motion_state.motor_duty_l += pid_update_incremental(&speed_pid_l, motion_state.wheel_tar_l, motion_state.wheel_spd_l);
     motion_state.motor_duty_r += pid_update_incremental(&speed_pid_r, motion_state.wheel_tar_r, motion_state.wheel_spd_r);
@@ -423,58 +547,15 @@ void overall_pid_test(void) // distance_x ,distacne_y×ªvx,vy,×¢Òâvx, motion_stat
     hal_motor_set_duty_back(motion_state.motor_duty_b);
 
     printf("%.2f,%.2f ,%.2f ,%.2f\r\n", motion_state.target_x, motion_state.target_y, motion_state.target_vx, motion_state.target_vy);
-    char text[64];
-    printf("%.2f,%.2f ,%.2f ,%.2f\r\n", motion_state.target_x, motion_state.target_y, motion_state.target_vx, motion_state.target_vy);
+    char text[64] = { 0 };
+    snprintf(text, sizeof(text), "%.2f,%.2f ,%.2f ,%.2f\r\n", motion_state.target_x, motion_state.target_y, motion_state.target_vx, motion_state.target_vy);
     hal_ble_send_string(text);
 
     init_flag = 1;
     system_delay_ms(PIT_TIMER);
 }
 
-void kalman_gyro_test(void)
-{
-    // sensor_imu_t imu_value;
-    static uint8 init_flag = 0;
-    static kalman_gyro_t kalman_z = { .last_angle = 0.02f };
 
-    if (!init_flag)
-    {
-        while (IMU_Init() < 0)
-        {
-            printf("IMU init failed\r\n");
-            if (IMU_Init() == 0)
-                break;
-        }
-        IMU_Check();
-        kalman_gyro_init(&kalman_z, 0.001f, 0.5f);
-        init_flag = 1;
-    }
-
-    imu660ra_get_acc();
-    imu660ra_get_gyro();
-
-    // imu_value = (sensor_imu_t){
-    //     .accel_x = imu660ra_acc_x,
-    //     .accel_y = imu660ra_acc_y,
-    //     .accel_z = imu660ra_acc_z,
-    //     .gyro_x = imu660ra_gyro_x,
-    //     .gyro_y = imu660ra_gyro_y,
-    //     .gyro_z = imu660ra_gyro_z,
-    // };
-
-    imu660ra_gyro_z = (int16)((imu660ra_gyro_z / 10) * 10);
-    float filtered_angle = kalman_gyro_filter(&kalman_z, imu660ra_gyro_transition(imu660ra_gyro_z), PIT_TIMER / 1000.0f);
-    float bias = kalman_gyro_get_bias(&kalman_z);
-
-    printf(" %.2f,%.4f,%.2f\r\n",
-        filtered_angle, bias, imu660ra_gyro_transition(imu660ra_gyro_z));
-
-    char text[64];
-    sprintf(text, "%.2f,%.4f\r\n", filtered_angle, bias);
-    hal_ble_send_string(text);
-
-    system_delay_ms(PIT_TIMER);
-}
 
 void can_receive_test(void)
 {
@@ -485,7 +566,7 @@ void can_receive_test(void)
         uint32 can_clk = Check_CLK_HF2();
         printf("CAN Clock: %lu Hz\n", can_clk);
 
-        if (hal_can_init() < 0)
+        while (hal_can_init() < 0)
             printf("CAN init failed\n");
     }
     uint8 ret = hal_can_receive_motion_cmd();
@@ -503,7 +584,7 @@ void display_test(void)
     if (!init_flag)
     {
         hal_display_init();
-        system_delay_ms(100); // µÈ´ı³õÊ¼»¯Íê±Ï
+        system_delay_ms(100); // å»¶æ—¶ç­‰å¾…å±å¹•åˆå§‹åŒ–ç¨³å®š
     }
     tft180_show_string(0, 0, "Hello World!");
     system_delay_ms(100000);
@@ -516,9 +597,9 @@ void flash_test(void)
     if (!init_flag)
     {
         hal_flash_init();
-        system_delay_ms(100); // µÈ´ı³õÊ¼»¯Íê±Ï
+        system_delay_ms(100); // å»¶æ—¶ç­‰å¾… Flash åˆå§‹åŒ–ç¨³å®š
     }
-    // ´úÂë²âÊÔ·½·¨:µÚÒ»´ÎÏÈÉÕÂ¼ÒÔÏÂ´Ë´¦´úÂë²¢ÔËĞĞ,µÚ¶ş´Î×¢ÊÍºó,ÔÙ´ÎÉÕÂ¼,²é¿´ÊÇ·ñÏÔÊ¾Èı¸ö¶¼Îª0.00
+    // æµ‹è¯•å‚æ•°å†™å…¥: éªŒè¯æ‰ç”µé‡è¯»æ˜¯å¦èƒ½æ­£ç¡®æ¢å¤å‚æ•°ï¼Œé¿å…è¯»å–åˆ°å…¨ 0xFF æˆ–æœªåˆå§‹åŒ–è„æ•°æ®
     angle_pid_value.kp = 0.00;
     angle_pid_value.ki = 0.00;
     angle_pid_value.kd = 0.00;
@@ -535,8 +616,8 @@ void flash_test(void)
     uint8 ret = hal_write_data_to_flash();
     if (ret)
         printf("flash write success\r\n");
-    // ´úÂë²âÊÔ·½·¨:µÚÒ»´ÎÏÈÉÕÂ¼ÒÔÉÏ´Ë´¦´úÂë²¢ÔËĞĞ,µÚ¶ş´Î×¢ÊÍºó,ÔÙ´ÎÉÕÂ¼,²é¿´ÊÇ·ñÏÔÊ¾Èı¸ö¶¼Îª0.00
 
+    // ä» Flash é‡æ–°è¯»å–å¹¶æ‰“å°æ ¡éªŒ
     hal_read_data_from_flash();
     printf("flash read angle:kp:%.2f,ki:%.2f,kd:%.2f\r\n", angle_pid_value.kp, angle_pid_value.ki, angle_pid_value.kd);
     printf("flash read spdl:kp:%.2f,ki:%.2f,kd:%.2f\r\n", speed_pid_l_value.kp, speed_pid_l_value.ki, speed_pid_l_value.kd);
@@ -544,4 +625,18 @@ void flash_test(void)
     printf("flash read spdb:kp:%.2f,ki:%.2f,kd:%.2f\r\n", speed_pid_b_value.kp, speed_pid_b_value.ki, speed_pid_b_value.kd);
     printf("flash read maxspd:%.2f\r\n", motion_state.max_speed);
     system_delay_ms(2000);
+}
+
+
+void distance_test(void)
+{
+    static uint8 init_flag = 0;
+    if (!init_flag)
+    {
+        hal_encoder_init();
+    }
+    mw_motion_update_wheel_speed();
+    printf("distance_x:%.2f ,distance_y:%.2f\r\n", motion_state.distance_x, motion_state.distance_y);
+    system_delay_ms(PIT_TIMER);
+    init_flag = 1;
 }

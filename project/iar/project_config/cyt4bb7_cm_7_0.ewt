@@ -1563,6 +1563,12 @@
         <file>
             <name>$PROJ_DIR$\..\..\code\mw_pid.h</name>
         </file>
+        <file>
+            <name>$PROJ_DIR$\..\..\code\mw_queue.c</name>
+        </file>
+        <file>
+            <name>$PROJ_DIR$\..\..\code\mw_queue.h</name>
+        </file>
     </group>
     <group>
         <name>doc</name>

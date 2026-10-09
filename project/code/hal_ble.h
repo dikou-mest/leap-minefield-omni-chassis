@@ -1,4 +1,4 @@
-/* BLE6A20 �򵥷�װ */
+﻿/* BLE6A20 简单封装 */
 #ifndef _HAL_BLE_H_
 #define _HAL_BLE_H_
 

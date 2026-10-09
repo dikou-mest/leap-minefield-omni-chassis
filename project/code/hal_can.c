@@ -1,35 +1,35 @@
 // filepath: hal_can.c
-// CAN ·ÖÁ¿Âß¼­²ãÊµÏÖ - CAN Í¨ÐÅ³éÏóÊµÏÖ
+// CAN åˆ†é‡é€»è¾‘å±‚å®žçŽ° - CAN é€šä¿¡æŠ½è±¡å®žçŽ°
 /*
-ÁÙÊ±¼ÇÂ¼:
+ä¸´æ—¶è®°å½•:
 TXBC=0x00082098
 */
 
 #include "hal_can.h"
 
-// ================================ CAN ½ÓÊÕ»º³åÇø ================================
+// ================================ CAN æŽ¥æ”¶ç¼“å†²åŒº ================================
 #define CAN_RX_BUFFER_SIZE 16
 
 static can_frame_t can_rx_buffer[CAN_RX_BUFFER_SIZE];
-static uint16_t can_rx_head = 0;    // Ð´Ö¸Õë
-static uint16_t can_rx_tail = 0;    // ¶ÁÖ¸Õë
-static uint32_t can_error_flag = 0; // ´íÎó±êÖ¾
+static volatile uint16_t can_rx_head = 0;    // å†™æŒ‡é’ˆ
+static volatile uint16_t can_rx_tail = 0;    // è¯»æŒ‡é’ˆ
+static volatile uint32_t can_error_flag = 0; // é”™è¯¯æ ‡å¿—
 
-void can0_ch1_isr(void);                    // CAN0 ½ÓÊÕÖÐ¶Ï·þÎñº¯ÊýÉùÃ÷
-void (*can_isr_func[1])() = { can0_ch1_isr }; // ¶¨Òåº¯ÊýÖ¸Õë£¬ÓÃÓÚ×¢²á½ÓÊÕ»Øµ÷
+void can0_ch1_isr(void);                    // CAN0 æŽ¥æ”¶ä¸­æ–­æœåŠ¡å‡½æ•°å£°æ˜Ž
+void (*can_isr_func[1])() = { can0_ch1_isr }; // å®šä¹‰å‡½æ•°æŒ‡é’ˆï¼Œç”¨äºŽæ³¨å†ŒæŽ¥æ”¶å›žè°ƒ
 
-// ================ CAN ¹Ì¶¨¹ýÂËÆ÷ (ÏîÄ¿ÓÃµ½µÄÁ½¸ö ID) =================
-// ÓÃÓÚ¹ýÂËÆäÓàÏûÏ¢£¬Ö»½ÓÊÕÓë×Ô¼ºidÆ¥ÅäµÄÏûÏ¢£¬´æÈëRx »º³åÇø 0£¬¼õÉÙ CPU ¸ºµ£
+// ================ CAN å›ºå®šè¿‡æ»¤å™¨ (é¡¹ç›®ç”¨åˆ°çš„ä¸¤ä¸ª ID) =================
+// ç”¨äºŽè¿‡æ»¤å…¶ä½™æ¶ˆæ¯ï¼ŒåªæŽ¥æ”¶ä¸Žè‡ªå·±idåŒ¹é…çš„æ¶ˆæ¯ï¼Œå­˜å…¥Rx ç¼“å†²åŒº 0ï¼Œå‡å°‘ CPU è´Ÿæ‹…
 static const cy_stc_id_filter_t hal_can_std_filters[] =
 {
     CANFD_CONFIG_STD_ID_FILTER_CLASSIC_RXBUFF(CAN_MSG_ID_MOTION_CMD, 0),
     CANFD_CONFIG_STD_ID_FILTER_CLASSIC_RXBUFF(CAN_MSG_ID_CALLBACK_CMD, 0),
 };
 
-// Ç°ÏòÉùÃ÷: Çý¶¯»Øµ÷
+// å‰å‘å£°æ˜Ž: é©±åŠ¨å›žè°ƒ
 static void hal_canfd_rx_callback(bool bRxFifoMsg, uint8_t u8MsgBufOrRxFifoNum, cy_stc_canfd_msg_t* pstcCanFDmsg);
 
-// ÁÙÊ±²âÊÔº¯Êý
+// ä¸´æ—¶æµ‹è¯•å‡½æ•°
 void debug_printf(void)
 {
     // debug
@@ -76,7 +76,7 @@ void debug_printf(void)
         CAN_PORT->M_TTCAN.unIE.u32Register & 0x80000000);
     printf("=========================\n\n");
 
-    // ÑéÖ¤ÅäÖÃ
+    // éªŒè¯é…ç½®
     printf("=== Final Config Check ===\n");
     printf("CCCR=0x%08lx\n", CAN_PORT->M_TTCAN.unCCCR.u32Register);
     printf("NBTP=0x%08lx\n", CAN_PORT->M_TTCAN.unNBTP.u32Register);
@@ -89,20 +89,20 @@ void debug_printf(void)
 }
 
 /**
- * @brief ³õÊ¼»¯Ó²¼þ³éÏó²ãCAN¿ØÖÆÆ÷
+ * @brief åˆå§‹åŒ–ç¡¬ä»¶æŠ½è±¡å±‚CANæŽ§åˆ¶å™¨
  *
- * ÅäÖÃCANÍâÉèµÄ¼Ä´æÆ÷²ÎÊý£¬canGPIOÒý½Å£¬°üÀ¨²¨ÌØÂÊÉèÖÃ¡¢¹ýÂËÆ÷ÅäÖÃºÍÖÐ¶ÏÊ¹ÄÜ¡£
- * ¸Ãº¯Êý»áÖ´ÐÐÓ²¼þ×Ô¼ì²¢½øÈëÕý³£¹¤×÷Ä£Ê½¡£
+ * é…ç½®CANå¤–è®¾çš„å¯„å­˜å™¨å‚æ•°ï¼ŒcanGPIOå¼•è„šï¼ŒåŒ…æ‹¬æ³¢ç‰¹çŽ‡è®¾ç½®ã€è¿‡æ»¤å™¨é…ç½®å’Œä¸­æ–­ä½¿èƒ½ã€‚
+ * è¯¥å‡½æ•°ä¼šæ‰§è¡Œç¡¬ä»¶è‡ªæ£€å¹¶è¿›å…¥æ­£å¸¸å·¥ä½œæ¨¡å¼ã€‚
  *
- * @return int32_t ×´Ì¬·µ»ØÖµ
- *         = 0  : ³õÊ¼»¯³É¹¦
- *         < 0  : ´íÎóÂë£¨¾ßÌå¼ûhal_can_err.h¶¨Òå£©
- *                - CAN_ERR_HW_FAILURE  Ó²¼þ×Ô¼ìÊ§°Ü
- *                - CAN_ERR_CONFIG      ²ÎÊýÅäÖÃ´íÎó
+ * @return int32_t çŠ¶æ€è¿”å›žå€¼
+ *         = 0  : åˆå§‹åŒ–æˆåŠŸ
+ *         < 0  : é”™è¯¯ç ï¼ˆå…·ä½“è§hal_can_err.hå®šä¹‰ï¼‰
+ *                - CAN_ERR_HW_FAILURE  ç¡¬ä»¶è‡ªæ£€å¤±è´¥
+ *                - CAN_ERR_CONFIG      å‚æ•°é…ç½®é”™è¯¯
  */
 int32_t hal_can_init(void)
 {
-    // ====================== CAN GPIOÒý½Å Ê¹ÄÜ ======================
+    // ====================== CAN GPIOå¼•è„š ä½¿èƒ½ ======================
     cy_stc_gpio_pin_config_t CAN_TX_PIN_CONFIG =
     {
         .outVal = 1,
@@ -131,9 +131,9 @@ int32_t hal_can_init(void)
 
     Cy_GPIO_Pin_Init(GPIO_PRT0, CAN_TX_PIN, &CAN_TX_PIN_CONFIG);
     Cy_GPIO_Pin_Init(GPIO_PRT0, CAN_RX_PIN, &CAN_RX_PIN_CONFIG);
-    // ====================== CAN GPIOÒý½Å Ê¹ÄÜ ======================
+    // ====================== CAN GPIOå¼•è„š ä½¿èƒ½ ======================
 
-    // ====================== CAN FD Ê±ÖÓÊ¹ÄÜ ======================
+    // ====================== CAN FD æ—¶é’Ÿä½¿èƒ½ ======================
     Cy_SysClk_PeriphAssignDivider(PCLK_CANFD0_CLOCK_CAN1, CY_SYSCLK_DIV_8_BIT, 0u);
     Cy_SysClk_PeriphSetDivider(Cy_SysClk_GetClockGroup(PCLK_CANFD0_CLOCK_CAN1), CY_SYSCLK_DIV_8_BIT, 0u, 9u);
     Cy_SysClk_PeriphEnableDivider(Cy_SysClk_GetClockGroup(PCLK_CANFD0_CLOCK_CAN1), CY_SYSCLK_DIV_8_BIT, 0u);
@@ -142,65 +142,65 @@ int32_t hal_can_init(void)
     if (CAN_DEBUG)
         printf("CAN Port Address: 0x%08lx\n", (uint32_t)CAN_PORT);
 
-    // ====================== CAN FD Ê±ÖÓÊ¹ÄÜ ======================
+    // ====================== CAN FD æ—¶é’Ÿä½¿èƒ½ ======================
 
-    // Ê¹ÓÃ SDK µÄÅäÖÃ½á¹¹Ìå
+    // ä½¿ç”¨ SDK çš„é…ç½®ç»“æž„ä½“
     cy_stc_canfd_config_t cfg;
     memset(&cfg, 0, sizeof(cfg));
 
-    // Callback ÅäÖÃ
+    // Callback é…ç½®
     cfg.txCallback = NULL;
     cfg.rxCallback = hal_canfd_rx_callback;
     cfg.rxFifoWithTopCallback = NULL;
     cfg.statusCallback = NULL;
     cfg.errorCallback = NULL;
 
-    // »ù±¾Ä£Ê½ÅäÖÃ
-    cfg.canFDMode = false; // ¾­µä CAN Ä£Ê½
+    // åŸºæœ¬æ¨¡å¼é…ç½®
+    cfg.canFDMode = false; // ç»å…¸ CAN æ¨¡å¼
 
-    // ²¨ÌØÂÊÅäÖÃ (500kbps)
-    // PCLK_CAN = 8MHz (80MHz / 10 ·ÖÆµ)
-    // Ä¿±ê£º500kbps = 8MHz / (prescaler ¡Á TQ_total)
+    // æ³¢ç‰¹çŽ‡é…ç½® (500kbps)
+    // PCLK_CAN = 8MHz (80MHz / 10 åˆ†é¢‘)
+    // ç›®æ ‡ï¼š500kbps = 8MHz / (prescaler Ã— TQ_total)
     // TQ_total = 1(SYNC_SEG) + 13(TSEG1) + 2(TSEG2) = 16
-    // prescaler = 8,000,000 / (500,000 ¡Á 16) = 1
-    cfg.bitrate.prescaler = 1u;     // Ô¤·ÖÆµ
+    // prescaler = 8,000,000 / (500,000 Ã— 16) = 1
+    cfg.bitrate.prescaler = 1u;     // é¢„åˆ†é¢‘
     cfg.bitrate.timeSegment1 = 13u; // TSEG1
     cfg.bitrate.timeSegment2 = 2u;  // TSEG2
     cfg.bitrate.syncJumpWidth = 1u; // SJW
 
-    // Tx/Rx »º³åÇøÅäÖÃ
-    cfg.noOfTxBuffers = 8u; // 8 ¸ö·¢ËÍ»º³åÇø(ÓÃÓÚcanÖ¡»º´æÇøÓò)
-    cfg.noOfRxBuffers = 4u; // 4 ¸ö½ÓÊÕ»º³åÇø(Ê¹ÓÃfifo½ÓÊÕ->can0_ch1_isr)
+    // Tx/Rx ç¼“å†²åŒºé…ç½®
+    cfg.noOfTxBuffers = 8u; // 8 ä¸ªå‘é€ç¼“å†²åŒº(ç”¨äºŽcanå¸§ç¼“å­˜åŒºåŸŸ)
+    cfg.noOfRxBuffers = 4u; // 4 ä¸ªæŽ¥æ”¶ç¼“å†²åŒº(ä½¿ç”¨fifoæŽ¥æ”¶->can0_ch1_isr)
     cfg.txBufferDataSize = CY_CANFD_BUFFER_DATA_SIZE_8;
     cfg.rxBufferDataSize = CY_CANFD_BUFFER_DATA_SIZE_8;
 
-    // Rx FIFO ÅäÖÃ(½ûÓÃfifo0/1)
+    // Rx FIFO é…ç½®(ç¦ç”¨fifo0/1)
     cfg.rxFifo0DataSize = CY_CANFD_BUFFER_DATA_SIZE_8;
     cfg.rxFifo0Config.numberOfFifoElements = 0;
 
     cfg.rxFifo1DataSize = CY_CANFD_BUFFER_DATA_SIZE_8;
     cfg.rxFifo1Config.numberOfFifoElements = 0u;
 
-    // -------------------- ¹ýÂËÆ÷ÅäÖÃ --------------------
-    cfg.sidFilterConfig.numberOfSIDFilters = sizeof(hal_can_std_filters) / sizeof(hal_can_std_filters[0]); // ¹ýÂËÆ÷ÊýÁ¿Îª2
-    cfg.sidFilterConfig.sidFilter = hal_can_std_filters;                                                   // ÓÃµ½µÄÁ½¸ö¹ýÂËÆ÷
+    // -------------------- è¿‡æ»¤å™¨é…ç½® --------------------
+    cfg.sidFilterConfig.numberOfSIDFilters = sizeof(hal_can_std_filters) / sizeof(hal_can_std_filters[0]); // è¿‡æ»¤å™¨æ•°é‡ä¸º2
+    cfg.sidFilterConfig.sidFilter = hal_can_std_filters;                                                   // ç”¨åˆ°çš„ä¸¤ä¸ªè¿‡æ»¤å™¨
 
-    cfg.extidFilterConfig.numberOfEXTIDFilters = 0; //  ÎÞÀ©Õ¹Ö¡(Ê¹ÓÃ±ê×¼can£¬·¢ËÍÖ¡Îª±ê×¼Ö¡(11Î»id))
-    cfg.extidFilterConfig.extidFilter = NULL;       // ÎÞÀ©Õ¹Ö¡Ïà¹Ø¹ýÂËÆ÷ÅäÖÃ
+    cfg.extidFilterConfig.numberOfEXTIDFilters = 0; //  æ— æ‰©å±•å¸§(ä½¿ç”¨æ ‡å‡†canï¼Œå‘é€å¸§ä¸ºæ ‡å‡†å¸§(11ä½id))
+    cfg.extidFilterConfig.extidFilter = NULL;       // æ— æ‰©å±•å¸§ç›¸å…³è¿‡æ»¤å™¨é…ç½®
 
-    // È«¾Ö¹ýÂËÆ÷: ¾ÜÊÕ²»Æ¥ÅäµÄÖ¡£¨Ö»½ÓÊÕÉÏÃæÅäÖÃµÄ ID£©
+    // å…¨å±€è¿‡æ»¤å™¨: æ‹’æ”¶ä¸åŒ¹é…çš„å¸§ï¼ˆåªæŽ¥æ”¶ä¸Šé¢é…ç½®çš„ IDï¼‰
     cfg.globalFilterConfig.nonMatchingFramesStandard = CY_CANFD_REJECT_NON_MATCHING;
     cfg.globalFilterConfig.nonMatchingFramesExtended = CY_CANFD_REJECT_NON_MATCHING;
 
-    // µ÷ÓÃ SDK ³õÊ¼»¯º¯Êý£¨Õâ»á×Ô¶¯ÅäÖÃ Message RAM£©
+    // è°ƒç”¨ SDK åˆå§‹åŒ–å‡½æ•°ï¼ˆè¿™ä¼šè‡ªåŠ¨é…ç½® Message RAMï¼‰
     cy_en_canfd_status_t init_status = Cy_CANFD_Init(CAN_PORT, &cfg);
     if (CAN_DEBUG)
         printf("Cy_CANFD_Init status: %d\n", init_status);
 
-    // µÈ´ý³õÊ¼»¯Íê³É
+    // ç­‰å¾…åˆå§‹åŒ–å®Œæˆ
     system_delay_ms(10);
 
-    // ÖÐ¶ÏÅäÖÃ
+    // ä¸­æ–­é…ç½®
     cy_stc_sysint_irq_t can_irq_cfg;
     can_irq_cfg.sysIntSrc = CAN_IRQN;
     can_irq_cfg.intIdx = CAN_USE_ISR;
@@ -212,7 +212,7 @@ int32_t hal_can_init(void)
     return 0;
 }
 
-// ================================ CAN ·¢ËÍ ================================
+// ================================ CAN å‘é€ ================================
 int32_t hal_can_send(can_frame_t* frame)
 {
     static uint8 buf = 0;
@@ -241,33 +241,33 @@ int32_t hal_can_send(can_frame_t* frame)
     txMsg.dataConfig.dataLengthCode = frame->dlc;
     memcpy((uint8_t*)txMsg.dataConfig.data, frame->data, frame->dlc);
 
-    // »ñÈ¡ÕýÈ·µÄ»º³åÇøµØÖ·
+    // èŽ·å–æ­£ç¡®çš„ç¼“å†²åŒºåœ°å€
     uint32_t* tx_buf = Cy_CANFD_CalcTxBufAdrs(CAN_PORT, buf);
     if (CAN_DEBUG)
     {
-        printf("Buffer address: 0x%08lX\n", (uint32_t)tx_buf); // µ±Ç°»º´æÇøµØÖ·Î»ÖÃ
+        printf("Buffer address: 0x%08lX\n", (uint32_t)tx_buf); // å½“å‰ç¼“å­˜åŒºåœ°å€ä½ç½®
         printf("Before: Data0=0x%08lX, Data1=0x%08lX\n", ((uint32_t*)tx_buf)[2], ((uint32_t*)tx_buf)[3]);
     }
-    // Ê¹ÓÃ SDK º¯ÊýÐ´Èë²¢·¢ËÍ
+    // ä½¿ç”¨ SDK å‡½æ•°å†™å…¥å¹¶å‘é€
     status = Cy_CANFD_UpdateAndTransmitMsgBuffer(CAN_PORT, buf, &txMsg);
 
-    // Á¢¼´¶ÁÈ¡ÑéÖ¤
+    // ç«‹å³è¯»å–éªŒè¯
     if (CAN_DEBUG)
         printf("After: Data0=0x%08lX, Data1=0x%08lX\n", ((uint32_t*)tx_buf)[2], ((uint32_t*)tx_buf)[3]);
-    buf = (buf + 1) % 8; // txÎª8»º´æÇø(0-7)
+    buf = (buf + 1) % 8; // txä¸º8ç¼“å­˜åŒº(0-7)
     /*
-    tx»º´æÇø¸ñÊ½:
-    ((uint32_t *)tx_buf)[0] = T0 ¼Ä´æÆ÷ (°üº¬ ID¡¢RTR¡¢XTD µÈ)
-    ((uint32_t *)tx_buf)[1] = T1 ¼Ä´æÆ÷ (°üº¬ DLC¡¢BRS¡¢FDF µÈ)
-    ((uint32_t *)tx_buf)[2] = Êý¾Ý word 0 (data[0-3])
-    ((uint32_t *)tx_buf)[3] = Êý¾Ý word 1 (data[4-7])
-    ((uint32_t *)tx_buf)[4] ~ [7] = ±£Áô (8 ×Ö½ÚÄ£Ê½ÏÂ²»Ê¹ÓÃ)
+    txç¼“å­˜åŒºæ ¼å¼:
+    ((uint32_t *)tx_buf)[0] = T0 å¯„å­˜å™¨ (åŒ…å« IDã€RTRã€XTD ç­‰)
+    ((uint32_t *)tx_buf)[1] = T1 å¯„å­˜å™¨ (åŒ…å« DLCã€BRSã€FDF ç­‰)
+    ((uint32_t *)tx_buf)[2] = æ•°æ® word 0 (data[0-3])
+    ((uint32_t *)tx_buf)[3] = æ•°æ® word 1 (data[4-7])
+    ((uint32_t *)tx_buf)[4] ~ [7] = ä¿ç•™ (8 å­—èŠ‚æ¨¡å¼ä¸‹ä¸ä½¿ç”¨)
     */
 
-    // ¼ì²é TXBRP ÊÇ·ñ±»ÉèÖÃ
+    // æ£€æŸ¥ TXBRP æ˜¯å¦è¢«è®¾ç½®
     uint32_t txbrp_after = CAN_PORT->M_TTCAN.unTXBRP.u32Register;
     if (CAN_DEBUG)
-        printf("TXBRP after: 0x%08lX\n", txbrp_after); // txbrp_afterÖÃ1±íÊ¾µÈ´ý·¢ËÍ¼´Ð´Èë³É¹¦,ÖÃ0Ôò±íÊ¾¿ÕÏÐ,¼´Ð´ÈëÊ§°Ü
+        printf("TXBRP after: 0x%08lX\n", txbrp_after); // txbrp_afterç½®1è¡¨ç¤ºç­‰å¾…å‘é€å³å†™å…¥æˆåŠŸ,ç½®0åˆ™è¡¨ç¤ºç©ºé—²,å³å†™å…¥å¤±è´¥
 
     if (status == CY_CANFD_SUCCESS && (txbrp_after != 0))
     {
@@ -279,12 +279,12 @@ int32_t hal_can_send(can_frame_t* frame)
     {
         if (CAN_DEBUG)
             printf("Buffer %d TX request FAILED! (status=%d, TXBRP bit=%lu)\n",
-                buf, status, (txbrp_after >> 0) & 1UL); // stateÎª0ÔòÎª·¢ËÍ³É¹¦
+                buf, status, (txbrp_after >> 0) & 1UL); // stateä¸º0åˆ™ä¸ºå‘é€æˆåŠŸ
         return -1;
     }
 }
 
-// ================================ CAN ½ÓÊÕÊý¾Ý ================================
+// ================================ CAN æŽ¥æ”¶æ•°æ® ================================
 int32_t hal_can_receive(can_frame_t* frame)
 {
     if (frame == NULL)
@@ -292,32 +292,59 @@ int32_t hal_can_receive(can_frame_t* frame)
         return -1;
     }
 
-    // ¼ì²é»º³åÇøÊÇ·ñÓÐÊý¾Ý
+    // æ£€æŸ¥ç¼“å†²åŒºæ˜¯å¦æœ‰æ•°æ®
     if (can_rx_head == can_rx_tail)
     {
-        return 0; // ÎÞÐÂÊý¾Ý
+        return 0; // æ— æ–°æ•°æ®
     }
 
-    // ¸´ÖÆÊý¾Ý
+    // å¤åˆ¶æ•°æ®
     memcpy(frame, &can_rx_buffer[can_rx_tail], sizeof(can_frame_t));
 
-    // ¸üÐÂ¶ÁÖ¸Õë£¬Ã¿¸öÖ¸ÕëÊÇÒ»Ö¡canÊý¾Ý(°üÀ¨id,dlc,data)
+    // æ›´æ–°è¯»æŒ‡é’ˆï¼Œæ¯ä¸ªæŒ‡é’ˆæ˜¯ä¸€å¸§canæ•°æ®(åŒ…æ‹¬id,dlc,data)
     can_rx_tail = (can_rx_tail + 1) % CAN_RX_BUFFER_SIZE;
 
-    return 1; // ÓÐÐÂÊý¾Ý
+
+    // ========================================================================
+    if (frame->id == CAN_MSG_ID_MOTION_CMD && frame->dlc == CAN_BYTWIDTH) // å…«å­—èŠ‚ä¸”idç›¸åŒ
+    {
+        // printf("%s\r\n", can_frame.data); // debug
+        if ((frame->data[0] == '0' || frame->data[0] == '1') && (frame->data[4] == '0' || frame->data[4] == '1')) // åŒ…å¤´åŒ…å°¾ç¡®å®š
+        {
+            float temp_x = 0, temp_y = 0;
+            if (frame->data[0] == '0')
+                temp_x = (float)((frame->data[1] - '0') * 100 + (frame->data[2] - '0') * 10 + (frame->data[3] - '0'));
+            else if (frame->data[0] == '1')
+                temp_x = -(float)((frame->data[1] - '0') * 100 + (frame->data[2] - '0') * 10 + (frame->data[3] - '0'));
+            if (frame->data[4] == '0')
+                temp_y = (float)((frame->data[5] - '0') * 100 + (frame->data[6] - '0') * 10 + (frame->data[7] - '0'));
+            else if (frame->data[4] == '1')
+                temp_y = -(float)((frame->data[5] - '0') * 100 + (frame->data[6] - '0') * 10 + (frame->data[7] - '0'));
+            if (temp_x == 999 && temp_y == 999) // ç‰¹ä¾‹: 999è¡¨ç¤ºæ— æ•ˆæ•°æ®
+                return 0;
+            motion_state.temp_x = temp_y;
+            motion_state.temp_y = temp_x;
+            motion_state.can_receive = 1;
+            return 1;
+        }
+    }
+    return 0; // æ•°æ®æ— æ•ˆ
+    // ========================================================================
+
+    return 1; // æœ‰æ–°æ•°æ®
 }
 
-// ================================ CAN ½ÓÊÕÔË¶¯¿ØÖÆÃüÁî(ÂÖÑ¯Ä£Ê½) ================================
+// ================================ CAN æŽ¥æ”¶è¿åŠ¨æŽ§åˆ¶å‘½ä»¤(è½®è¯¢æ¨¡å¼) ================================
 
 /**
- * @brief ½ÓÊÕ²¢½âÎö CAN ×ÜÏßÔË¶¯¿ØÖÆÃüÁî
+ * @brief æŽ¥æ”¶å¹¶è§£æž CAN æ€»çº¿è¿åŠ¨æŽ§åˆ¶å‘½ä»¤
  *
- * ¸Ãº¯Êý´Ó CAN ×ÜÏß½ÓÊÕÊý¾ÝÖ¡£¬ÑéÖ¤Êý¾Ý¸ñÊ½²¢½âÎöÔË¶¯¿ØÖÆ²ÎÊý¡£
- * ÓÐÐ§µÄÃüÁîÖ¡ÐèÒªÂú×ãÒÔÏÂÌõ¼þ£º
- * - CAN ID Æ¥ÅäÔË¶¯ÃüÁî ID (CAN_MSG_ID_MOTION_CMD)
- * - Êý¾Ý³¤¶ÈÎª CAN_BYTWIDTH ×Ö½Ú
+ * è¯¥å‡½æ•°ä»Ž CAN æ€»çº¿æŽ¥æ”¶æ•°æ®å¸§ï¼ŒéªŒè¯æ•°æ®æ ¼å¼å¹¶è§£æžè¿åŠ¨æŽ§åˆ¶å‚æ•°ã€‚
+ * æœ‰æ•ˆçš„å‘½ä»¤å¸§éœ€è¦æ»¡è¶³ä»¥ä¸‹æ¡ä»¶ï¼š
+ * - CAN ID åŒ¹é…è¿åŠ¨å‘½ä»¤ ID (CAN_MSG_ID_MOTION_CMD)
+ * - æ•°æ®é•¿åº¦ä¸º CAN_BYTWIDTH å­—èŠ‚
  *
- * @return uint8 ½âÎö½á¹û£º1-³É¹¦½ÓÊÕ²¢½âÎöÓÐÐ§ÃüÁî£»0-½ÓÊÕÊ§°Ü»òÊý¾ÝÎÞÐ§
+ * @return uint8 è§£æžç»“æžœï¼š1-æˆåŠŸæŽ¥æ”¶å¹¶è§£æžæœ‰æ•ˆå‘½ä»¤ï¼›0-æŽ¥æ”¶å¤±è´¥æˆ–æ•°æ®æ— æ•ˆ
  */
 uint8 hal_can_receive_motion_cmd(void)
 {
@@ -325,12 +352,19 @@ uint8 hal_can_receive_motion_cmd(void)
     uint8 ret = hal_can_receive(&can_frame);
     if (ret)
     {
-        if (can_frame.id == CAN_MSG_ID_MOTION_CMD && can_frame.dlc == CAN_BYTWIDTH) // °Ë×Ö½ÚÇÒidÏàÍ¬
+        if (can_frame.id == CAN_MSG_ID_MOTION_CMD && can_frame.dlc == CAN_BYTWIDTH) // å…«å­—èŠ‚ä¸”idç›¸åŒ
         {
-            if (can_frame.data[0] == '@' && can_frame.data[7] == '!') // °üÍ·°üÎ²È·¶¨
+            // printf("%s\r\n", can_frame.data); // debug
+            if ((can_frame.data[0] == '0' || can_frame.data[0] == '1') && (can_frame.data[4] == '0' || can_frame.data[4] == '1')) // åŒ…å¤´åŒ…å°¾ç¡®å®š
             {
-                motion_state.target_x = (float)((can_frame.data[1] - '0') * 100 + (can_frame.data[2] - '0') * 10 + (can_frame.data[3] - '0'));
-                motion_state.target_y = (float)((can_frame.data[4] - '0') * 100 + (can_frame.data[5] - '0') * 10 + (can_frame.data[6] - '0'));
+                if (can_frame.data[0] == '0')
+                    motion_state.target_x = (float)((can_frame.data[1] - '0') * 100 + (can_frame.data[2] - '0') * 10 + (can_frame.data[3] - '0'));
+                else if (can_frame.data[0] == '1')
+                    motion_state.target_x = -(float)((can_frame.data[1] - '0') * 100 + (can_frame.data[2] - '0') * 10 + (can_frame.data[3] - '0'));
+                if (can_frame.data[4] == '0')
+                    motion_state.target_y = (float)((can_frame.data[5] - '0') * 100 + (can_frame.data[6] - '0') * 10 + (can_frame.data[7] - '0'));
+                else if (can_frame.data[4] == '1')
+                    motion_state.target_y = -(float)((can_frame.data[5] - '0') * 100 + (can_frame.data[6] - '0') * 10 + (can_frame.data[7] - '0'));
                 return 1;
             }
         }
@@ -338,40 +372,40 @@ uint8 hal_can_receive_motion_cmd(void)
     return 0;
 }
 
-// ================================ CAN ´íÎó´¦Àí ================================
+// ================================ CAN é”™è¯¯å¤„ç† ================================
 uint32_t hal_can_get_error(void)
 {
     uint32_t err = can_error_flag;
-    can_error_flag = 0; // Çå³ý´íÎó±êÖ¾
+    can_error_flag = 0; // æ¸…é™¤é”™è¯¯æ ‡å¿—
     return err;
 }
 
-// ================================ CAN Çå³ý»º³åÇø ================================
+// ================================ CAN æ¸…é™¤ç¼“å†²åŒº ================================
 void hal_can_clear_rx_buffer(void)
 {
     can_rx_head = 0;
     can_rx_tail = 0;
 }
 
-// ================================ CAN Çý¶¯»Øµ÷ (ÄÚ²¿ÊµÏÖ) ================================
+// ================================ CAN é©±åŠ¨å›žè°ƒ (å†…éƒ¨å®žçŽ°) ================================
 /*
- * @brief CAN Ó²¼þ²úÉúÖÐ¶Ï ¡ú
- * can0_ch1_isr ±»µ÷ÓÃ ¡ú
- * Cy_CANFD_IrqHandler ´¦ÀíÖÐ¶Ï ¡ú
- * Èç¹ûÊÕµ½ÏûÏ¢£¬»áµ÷ÓÃ cfg.rxCallback Ö¸ÏòµÄº¯Êý
+ * @brief CAN ç¡¬ä»¶äº§ç”Ÿä¸­æ–­ â†’
+ * can0_ch1_isr è¢«è°ƒç”¨ â†’
+ * Cy_CANFD_IrqHandler å¤„ç†ä¸­æ–­ â†’
+ * å¦‚æžœæ”¶åˆ°æ¶ˆæ¯ï¼Œä¼šè°ƒç”¨ cfg.rxCallback æŒ‡å‘çš„å‡½æ•°
  *
- * ¸Ãº¯ÊýÔÚ½ÓÊÕµ½ CAN FD ÏûÏ¢Ê±±»µ÷ÓÃ£¬¸ºÔð½«½ÓÊÕµ½µÄÊý¾ÝÖ¡ÌáÈ¡²¢´æ´¢µ½
- * »·ÐÎ»º³åÇøÖÐ¹©ÉÏ²ãÓ¦ÓÃ´¦Àí¡£Èç¹û»º³åÇøÂú£¬Ôò¶ªÆú×î¾ÉµÄÊý¾Ý²¢ÉèÖÃ´íÎó±êÖ¾¡£
+ * è¯¥å‡½æ•°åœ¨æŽ¥æ”¶åˆ° CAN FD æ¶ˆæ¯æ—¶è¢«è°ƒç”¨ï¼Œè´Ÿè´£å°†æŽ¥æ”¶åˆ°çš„æ•°æ®å¸§æå–å¹¶å­˜å‚¨åˆ°
+ * çŽ¯å½¢ç¼“å†²åŒºä¸­ä¾›ä¸Šå±‚åº”ç”¨å¤„ç†ã€‚å¦‚æžœç¼“å†²åŒºæ»¡ï¼Œåˆ™ä¸¢å¼ƒæœ€æ—§çš„æ•°æ®å¹¶è®¾ç½®é”™è¯¯æ ‡å¿—ã€‚
  *
- * @param bRxFifoMsg Ö¸Ê¾ÊÇ·ñÎª RX FIFO ÏûÏ¢µÄ±êÖ¾
- *                   - true: ÏûÏ¢À´×Ô RX FIFO
- *                   - false: ÏûÏ¢À´×ÔÏûÏ¢»º³åÇø
- * @param u8MsgBufOrRxFifoNum ÏûÏ¢»º³åÇø»ò RX FIFO µÄ±àºÅ£¬ÓÃÓÚ±êÊ¶ÏûÏ¢À´Ô´
- * @param pstcCanFDmsg Ö¸Ïò CAN FD ÏûÏ¢½á¹¹µÄÖ¸Õë£¬°üº¬ÍêÕûµÄ½ÓÊÕÏûÏ¢Êý¾Ý
- *                     °üÀ¨±êÊ¶·û¡¢Êý¾Ý³¤¶ÈÂëºÍÊý¾Ý×Ö½Ú
+ * @param bRxFifoMsg æŒ‡ç¤ºæ˜¯å¦ä¸º RX FIFO æ¶ˆæ¯çš„æ ‡å¿—
+ *                   - true: æ¶ˆæ¯æ¥è‡ª RX FIFO
+ *                   - false: æ¶ˆæ¯æ¥è‡ªæ¶ˆæ¯ç¼“å†²åŒº
+ * @param u8MsgBufOrRxFifoNum æ¶ˆæ¯ç¼“å†²åŒºæˆ– RX FIFO çš„ç¼–å·ï¼Œç”¨äºŽæ ‡è¯†æ¶ˆæ¯æ¥æº
+ * @param pstcCanFDmsg æŒ‡å‘ CAN FD æ¶ˆæ¯ç»“æž„çš„æŒ‡é’ˆï¼ŒåŒ…å«å®Œæ•´çš„æŽ¥æ”¶æ¶ˆæ¯æ•°æ®
+ *                     åŒ…æ‹¬æ ‡è¯†ç¬¦ã€æ•°æ®é•¿åº¦ç å’Œæ•°æ®å­—èŠ‚
  *
- * @note ´Ëº¯Êý¿ÉÄÜÔÚÖÐ¶ÏÉÏÏÂÎÄÖÐÖ´ÐÐ£¬Ó¦±ÜÃâÊ¹ÓÃ×èÈû²Ù×÷
- * @note »·ÐÎ»º³åÇø´óÐ¡Îª CAN_RX_BUFFER_SIZE£¬²ÉÓÃÏÈ½øÏÈ³ö²ßÂÔ
+ * @note æ­¤å‡½æ•°å¯èƒ½åœ¨ä¸­æ–­ä¸Šä¸‹æ–‡ä¸­æ‰§è¡Œï¼Œåº”é¿å…ä½¿ç”¨é˜»å¡žæ“ä½œ
+ * @note çŽ¯å½¢ç¼“å†²åŒºå¤§å°ä¸º CAN_RX_BUFFER_SIZEï¼Œé‡‡ç”¨å…ˆè¿›å…ˆå‡ºç­–ç•¥
  */
 static void hal_canfd_rx_callback(bool bRxFifoMsg, uint8_t u8MsgBufOrRxFifoNum, cy_stc_canfd_msg_t* pstcCanFDmsg)
 {
@@ -379,38 +413,38 @@ static void hal_canfd_rx_callback(bool bRxFifoMsg, uint8_t u8MsgBufOrRxFifoNum, 
         return;
 
     can_frame_t frame;
-    frame.id = pstcCanFDmsg->idConfig.identifier; // 11Î»id
+    frame.id = pstcCanFDmsg->idConfig.identifier; // 11ä½id
     frame.dlc = pstcCanFDmsg->dataConfig.dataLengthCode;
-    if (frame.dlc > 8) // Êý¾Ý³¤¶ÈÏÞÖÆ8×Ö½Ú
+    if (frame.dlc > 8) // æ•°æ®é•¿åº¦é™åˆ¶8å­—èŠ‚
         frame.dlc = 8;
 
     memcpy(frame.data, (uint8_t*)pstcCanFDmsg->dataConfig.data, frame.dlc);
     // printf("[RX] Buffer=%u, ID=0x%03X, DLC=%u\n", u8MsgBufOrRxFifoNum, frame.id, frame.dlc);
 
-    // Êý¾ÝÎ»ÓÚframe.dataÖÐ£¬³¤¶ÈÎªframe.dlc
+    // æ•°æ®ä½äºŽframe.dataä¸­ï¼Œé•¿åº¦ä¸ºframe.dlc
 
-    // ½«ÊÕµ½µÄÊý¾ÝÐ´Èë»·ÐÎ»º³åÇø£¨ISR ÉÏÏÂÎÄ£©
+    // å°†æ”¶åˆ°çš„æ•°æ®å†™å…¥çŽ¯å½¢ç¼“å†²åŒºï¼ˆISR ä¸Šä¸‹æ–‡ï¼‰
     can_rx_buffer[can_rx_head] = frame;
     can_rx_head = (can_rx_head + 1) % CAN_RX_BUFFER_SIZE;
 
     if (can_rx_head == can_rx_tail)
     {
-        // »º³åÇøÒç³ö -> ¶ªÆú×î¾ÉÊý¾Ý²¢±ê¼Ç´íÎó
+        // ç¼“å†²åŒºæº¢å‡º -> ä¸¢å¼ƒæœ€æ—§æ•°æ®å¹¶æ ‡è®°é”™è¯¯
         can_error_flag |= 0x01;
         can_rx_tail = (can_rx_tail + 1) % CAN_RX_BUFFER_SIZE;
     }
-    // canÍ¨ÐÅ,½«Öµ¸³¸ømotion_state.target_xµÈ
-    uint8 ret = hal_can_receive_motion_cmd(); // Ö±½Ó½«canÊý¾ÝµÄÔË¶¯Êý¾Ý¸³Öµµ½motion_stateÖÐ£¬ÊµÊ±Ë¢ÐÂ(¾ßÌåÊµÏÖ¼ûcan½ÓÊÕÖÐ¶Ï»Øµ÷º¯Êý)
-    if (ret)
-    {
-        if (DEBUG_FLAG)
-            printf("CAN Receive: %f ,%f\n", motion_state.target_x, motion_state.target_y);
-        g_sys_status.can_receive_last_tick = g_sys_status.tick;
-        motion_state.can_receive = 1;
-    }
+    // // cané€šä¿¡,å°†å€¼èµ‹ç»™motion_state.target_xç­‰
+    // uint8 ret = hal_can_receive_motion_cmd(); // ç›´æŽ¥å°†canæ•°æ®çš„è¿åŠ¨æ•°æ®èµ‹å€¼åˆ°motion_stateä¸­ï¼Œå®žæ—¶åˆ·æ–°(å…·ä½“å®žçŽ°è§canæŽ¥æ”¶ä¸­æ–­å›žè°ƒå‡½æ•°)
+    // if (ret)
+    // {
+    //     if (DEBUG_FLAG)
+    //         printf("CAN Receive: %f ,%f\n", motion_state.target_x, motion_state.target_y);
+    //     g_sys_status.can_receive_last_tick = g_sys_status.tick;
+    //     motion_state.can_receive = 1;
+    // }
 }
 
-uint32_t Check_CLK_HF2(void) // ²âÁ¿HFCLK2ÆµÂÊµÄº¯Êý£¬µ¥Î»Hz£¬can×ÜÏßÆµÂÊÒ»°ã¼´ÎªHFCLK2µÄÆµÂÊ
+uint32_t Check_CLK_HF2(void) // æµ‹é‡HFCLK2é¢‘çŽ‡çš„å‡½æ•°ï¼Œå•ä½Hzï¼Œcanæ€»çº¿é¢‘çŽ‡ä¸€èˆ¬å³ä¸ºHFCLK2çš„é¢‘çŽ‡
 {
     cy_stc_base_clk_freq_t freqInfo =
     {
@@ -426,24 +460,24 @@ uint32_t Check_CLK_HF2(void) // ²âÁ¿HFCLK2ÆµÂÊµÄº¯Êý£¬µ¥Î»Hz£¬can×ÜÏßÆµÂÊÒ»°ã¼´Î
     // retVal = Cy_SysClk_InitGetFreqParams(&freqInfo);
     Cy_SysClk_InitGetFreqParams(&freqInfo);
     uint32_t freq;
-    Cy_SysClk_GetHfClkFrequency(CY_SYSCLK_HFCLK_2, &freq); // µ¥Î» Hz
+    Cy_SysClk_GetHfClkFrequency(CY_SYSCLK_HFCLK_2, &freq); // å•ä½ Hz
     return freq;
 }
 
-// ================================ CAN ÂÖÑ¯½ÓÊÕ ===============================
+// ================================ CAN è½®è¯¢æŽ¥æ”¶ ===============================
 /**
- * @brief ÂÖÑ¯·½Ê½¼ì²é²¢¶ÁÈ¡ CAN ÏûÏ¢
+ * @brief è½®è¯¢æ–¹å¼æ£€æŸ¥å¹¶è¯»å– CAN æ¶ˆæ¯
  *
- * ¹¤×÷Ô­Àí£º
- * 1. ¼ì²é NDAT1 ¼Ä´æÆ÷£¬²é¿´ÄÄÐ© Rx Buffer ÓÐÐÂÊý¾Ý
- * 2. Èç¹ûÓÐÊý¾Ý£¬´Ó¶ÔÓ¦µÄ Buffer ¶ÁÈ¡ÏûÏ¢
- * 3. Çå³ý NDAT ±êÖ¾
+ * å·¥ä½œåŽŸç†ï¼š
+ * 1. æ£€æŸ¥ NDAT1 å¯„å­˜å™¨ï¼ŒæŸ¥çœ‹å“ªäº› Rx Buffer æœ‰æ–°æ•°æ®
+ * 2. å¦‚æžœæœ‰æ•°æ®ï¼Œä»Žå¯¹åº”çš„ Buffer è¯»å–æ¶ˆæ¯
+ * 3. æ¸…é™¤ NDAT æ ‡å¿—
  *
- * @param frame Ö¸Ïò´æ´¢½ÓÊÕÖ¡µÄ»º³åÇø
+ * @param frame æŒ‡å‘å­˜å‚¨æŽ¥æ”¶å¸§çš„ç¼“å†²åŒº
  * @return int32_t
- *         1 : ³É¹¦½ÓÊÕµ½Êý¾Ý
- *         0 : Ã»ÓÐÐÂÊý¾Ý
- *         -1: ´íÎó
+ *         1 : æˆåŠŸæŽ¥æ”¶åˆ°æ•°æ®
+ *         0 : æ²¡æœ‰æ–°æ•°æ®
+ *         -1: é”™è¯¯
  */
 int32_t hal_can_poll_receive(can_frame_t* frame)
 {
@@ -455,16 +489,16 @@ int32_t hal_can_poll_receive(can_frame_t* frame)
         return -1;
     }
 
-    // ¼ì²é NDAT1 ¼Ä´æÆ÷£¨Bit 0-31 ¶ÔÓ¦ Rx Buffer 0-31£©
+    // æ£€æŸ¥ NDAT1 å¯„å­˜å™¨ï¼ˆBit 0-31 å¯¹åº” Rx Buffer 0-31ï¼‰
     ndat1 = CAN_PORT->M_TTCAN.unNDAT1.u32Register;
 
     if (ndat1 == 0)
     {
-        // Ã»ÓÐÐÂÊý¾Ý
+        // æ²¡æœ‰æ–°æ•°æ®
         return 0;
     }
 
-    // ÕÒµ½µÚÒ»¸öÓÐÊý¾ÝµÄ Buffer
+    // æ‰¾åˆ°ç¬¬ä¸€ä¸ªæœ‰æ•°æ®çš„ Buffer
     for (buffer_idx = 0; buffer_idx < 32; buffer_idx++)
     {
         if ((ndat1 & (1ul << buffer_idx)) != 0)
@@ -475,12 +509,12 @@ int32_t hal_can_poll_receive(can_frame_t* frame)
 
     if (buffer_idx >= 32)
     {
-        return 0; // ²»Ó¦¸Ãµ½ÕâÀï
+        return 0; // ä¸åº”è¯¥åˆ°è¿™é‡Œ
     }
     if (CAN_DEBUG)
         printf("[POLL] Data in Buffer %u (NDAT1=0x%08lX)\n", buffer_idx, ndat1);
 
-    // ¼ÆËã Rx Buffer µØÖ·
+    // è®¡ç®— Rx Buffer åœ°å€
     uint32_t* rx_buf_addr = Cy_CANFD_CalcRxBufAdrs(CAN_PORT, buffer_idx);
 
     if (rx_buf_addr == NULL)
@@ -495,7 +529,7 @@ int32_t hal_can_poll_receive(can_frame_t* frame)
     cy_stc_canfd_msg_t canfd_msg;
     Cy_CANFD_ExtractMsgFromRXBuffer((cy_stc_canfd_rx_buffer_t*)rx_buf_addr, &canfd_msg);
 
-    // ×ª»»ÎªÎÒÃÇÐèÒªµÄ can_frame_t ¸ñÊ½
+    // è½¬æ¢ä¸ºæˆ‘ä»¬éœ€è¦çš„ can_frame_t æ ¼å¼
     frame->id = canfd_msg.idConfig.identifier;
     frame->dlc = canfd_msg.dataConfig.dataLengthCode;
     if (frame->dlc > 8)
@@ -503,7 +537,7 @@ int32_t hal_can_poll_receive(can_frame_t* frame)
         frame->dlc = 8;
     }
 
-    // ¸´ÖÆÊý¾Ý
+    // å¤åˆ¶æ•°æ®
     for (uint8 i = 0; i < frame->dlc; i++)
     {
         frame->data[i] = ((uint8_t*)canfd_msg.dataConfig.data)[i];
@@ -518,14 +552,14 @@ int32_t hal_can_poll_receive(can_frame_t* frame)
     if (CAN_DEBUG)
         printf("\n");
 
-    // Çå³ý NDAT ±êÖ¾£¨Ð´ 1 Çå³ý£©
+    // æ¸…é™¤ NDAT æ ‡å¿—ï¼ˆå†™ 1 æ¸…é™¤ï¼‰
     CAN_PORT->M_TTCAN.unNDAT1.u32Register = (1ul << buffer_idx);
 
     return 1;
 }
 
-// ================================ CAN ÖÐ¶Ï»Øµ÷ (ÓÃ»§²¹³ä) ================================
-// Ä£°å´úÂëÈçÏÂ: (±£Áô£¬ÒÔ±ãÓÃ»§²Î¿¼ÈçºÎÔÚÃ»ÓÐ PDL »Øµ÷Ê±¶ÁÈ¡ÏûÏ¢)
+// ================================ CAN ä¸­æ–­å›žè°ƒ (ç”¨æˆ·è¡¥å……) ================================
+// æ¨¡æ¿ä»£ç å¦‚ä¸‹: (ä¿ç•™ï¼Œä»¥ä¾¿ç”¨æˆ·å‚è€ƒå¦‚ä½•åœ¨æ²¡æœ‰ PDL å›žè°ƒæ—¶è¯»å–æ¶ˆæ¯)
 //
 // void CAN_Channel0_IRQHandler(void)
 // {
@@ -534,20 +568,20 @@ int32_t hal_can_poll_receive(can_frame_t* frame)
 //     uint8_t msg_len;
 //     uint8_t msg_data[8];
 //
-//     // µ÷ÓÃ SDK º¯Êý¶ÁÈ¡ CAN ÏûÏ¢
+//     // è°ƒç”¨ SDK å‡½æ•°è¯»å– CAN æ¶ˆæ¯
 //     // cy_canfd_receive(CAN_CHANNEL_0, &msg_id, msg_data, &msg_len);
 //
-//     if(...ÊÕµ½ÐÂÏûÏ¢...) {
+//     if(...æ”¶åˆ°æ–°æ¶ˆæ¯...) {
 //         frame.id = msg_id;
 //         frame.dlc = msg_len;
 //         memcpy(frame.data, msg_data, msg_len);
 //
-//         // ´æ´¢µ½»º³åÇø
+//         // å­˜å‚¨åˆ°ç¼“å†²åŒº
 //         can_rx_buffer[can_rx_head] = frame;
 //         can_rx_head = (can_rx_head + 1) % CAN_RX_BUFFER_SIZE;
 //
 //         if (can_rx_head == can_rx_tail) {
-//             can_error_flag |= 0x01;  // »º³åÇøÒç³ö´íÎó
+//             can_error_flag |= 0x01;  // ç¼“å†²åŒºæº¢å‡ºé”™è¯¯
 //             can_rx_tail = (can_rx_tail + 1) % CAN_RX_BUFFER_SIZE;
 //         }
 //     }

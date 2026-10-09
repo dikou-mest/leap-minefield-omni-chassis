@@ -1,4 +1,4 @@
-#ifndef DEBUG_H
+﻿#ifndef DEBUG_H
 #define DEBUG_H
 
 #include "common_typedef.h"
@@ -33,10 +33,10 @@ typedef enum
     TEST_KINEMATICS,
     TEST_ANGLE_PID,
     TEST_OVERALL_PID,
-    TEST_KALMAN_GYRO,
     TEST_CAN,
     TEST_DISPLAY,
-    TEST_FLASH
+    TEST_FLASH,
+    TEST_DISTANCE
 } test_type;
 
 void cyt4bb7_test(test_type type);

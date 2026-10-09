@@ -1,16 +1,16 @@
 // filepath: mw_motion.c
-// Ó¦ÓÃ²ãÔË¶¯¿ØÖÆÄ£¿éÊµÏÖ
+// åº”ç”¨å±‚è¿åŠ¨æ§åˆ¶æ¨¡å—å®ç°
 
 #include "mw_motion.h"
 
-// ================================ PID ¿ØÖÆÆ÷ ================================
-static pid_controller_t pid_left;  // ×óÂÖ PID
-static pid_controller_t pid_right; // ÓÒÂÖ PID
-static pid_controller_t pid_back;  // ºóÂÖ PID
+// ================================ PID æ§åˆ¶å™¨ ================================
+static pid_controller_t pid_left;  // å·¦è½® PID
+static pid_controller_t pid_right; // å³è½® PID
+static pid_controller_t pid_back;  // åè½® PID
 
 static low_pass_filter_t filter_wheel_l, filter_wheel_r, filter_wheel_b;
 
-// µÍÍ¨ÂË²¨º¯Êı
+// ä½é€šæ»¤æ³¢å‡½æ•°
 static float low_pass_filter(low_pass_filter_t* filter, float current_value)
 {
     if (filter == NULL)
@@ -19,18 +19,23 @@ static float low_pass_filter(low_pass_filter_t* filter, float current_value)
     return filter->prev_value;
 }
 
-// ================================ ³õÊ¼»¯ ================================
+// ================================ åˆå§‹åŒ– ================================
 void mw_motion_init(void)
 {
-    // ³õÊ¼»¯ PID ¿ØÖÆÆ÷
-    pid_init(&overall_pid, overall_pid_value.kp, overall_pid_value.ki, overall_pid_value.kd, 10000, -10000);
+    // åˆå§‹åŒ– PID æ§åˆ¶å™¨
+    pid_init(&overall_pid, overall_pid_value.kp, overall_pid_value.ki, overall_pid_value.kd, FLT_MAX, -FLT_MAX);
+    pid_init(&overall_pid_x, overall_pid_value.kp, overall_pid_value.ki, overall_pid_value.kd, FLT_MAX, -FLT_MAX);
+    pid_init(&overall_pid_y, overall_pid_value.kp, overall_pid_value.ki, overall_pid_value.kd, FLT_MAX, -FLT_MAX);
     pid_init(&angle_pid, angle_pid_value.kp, angle_pid_value.ki, angle_pid_value.kd, +5000, -5000);
 
-    pid_init(&speed_pid_l, speed_pid_l_value.kp, speed_pid_l_value.ki, speed_pid_l_value.kd, PID_OUTPUT_MAX, PID_OUTPUT_MIN); // ÔöÁ¿Ê½pid(´Ë´¦ÏŞ·ù¼´Ìî³ä²ÎÊı£¬ÎŞÊµ¼ÊÒâÒå)
+    pid_init(&speed_pid_l, speed_pid_l_value.kp, speed_pid_l_value.ki, speed_pid_l_value.kd, PID_OUTPUT_MAX, PID_OUTPUT_MIN); // ä½ç½®å¼pid(æ­¤å¤„é™å¹…å³å¡«å……å‚æ•°ï¼Œæ— å®é™…æ„ä¹‰)
     pid_init(&speed_pid_r, speed_pid_r_value.kp, speed_pid_r_value.ki, speed_pid_r_value.kd, PID_OUTPUT_MAX, PID_OUTPUT_MIN);
     pid_init(&speed_pid_b, speed_pid_b_value.kp, speed_pid_b_value.ki, speed_pid_b_value.kd, PID_OUTPUT_MAX, PID_OUTPUT_MIN);
 
-    // ³õÊ¼»¯µÍÍ¨ÂË²¨Æ÷ (½ØÖ¹ÆµÂÊ²ÎÊı£¬½¨Òé 0.1-0.3)
+    pid_init(&angle2speed_pid_l, angle2speed_pid_l_value.kp, angle2speed_pid_l_value.ki, angle2speed_pid_l_value.kd, PID_OUTPUT_MAX, PID_OUTPUT_MIN);
+    pid_init(&angle2speed_pid_r, angle2speed_pid_r_value.kp, angle2speed_pid_r_value.ki, angle2speed_pid_r_value.kd, PID_OUTPUT_MAX, PID_OUTPUT_MIN);
+    pid_init(&angle2speed_pid_b, angle2speed_pid_b_value.kp, angle2speed_pid_b_value.ki, angle2speed_pid_b_value.kd, PID_OUTPUT_MAX, PID_OUTPUT_MIN);
+    // åˆå§‹åŒ–ä½é€šæ»¤æ³¢å™¨ (æˆªæ­¢é¢‘ç‡å‚æ•°ï¼Œå»ºè®® 0.1-0.3)
     filter_wheel_l.alpha = FILTER_ALPHA;
     filter_wheel_r.alpha = FILTER_ALPHA;
     filter_wheel_b.alpha = FILTER_ALPHA;
@@ -39,33 +44,54 @@ void mw_motion_init(void)
     filter_wheel_b.prev_value = 0.0f;
 }
 
-// ================================ ¸üĞÂÂÖ×ÓËÙ¶È ================================
+// ================================ æ›´æ–°è½®å­é€Ÿåº¦ï¼‹ç´¯åŠ è·¯ç¨‹ ================================
 void mw_motion_update_wheel_speed(void)
 {
-    // ´Ó±àÂëÆ÷¶ÁÈ¡×ªÊı£¬¼ÆËãÂÖ×ÓÏßËÙ¶È
-    // ¼ÙÉèÂÖ×Ó°ë¾¶Îª R mm£¬µ¥È¦±àÂëÆ÷¼ÆÊıÎª N_PPR
-    // ÏßËÙ¶È = (×ªÊı * 2¦Ğ * R) / T
+    // ä»ç¼–ç å™¨è¯»å–è½¬æ•°ï¼Œè®¡ç®—è½®å­çº¿é€Ÿåº¦
+    // å‡è®¾è½®å­åŠå¾„ä¸º R mmï¼Œå•åœˆç¼–ç å™¨è®¡æ•°ä¸º N_PPR
+    // çº¿é€Ÿåº¦ = (è½¬æ•° * 2Ï€ * R) / T
 
-    // »ñÈ¡±àÂëÆ÷¼ÆÊı
+    // è·å–ç¼–ç å™¨è®¡æ•°
     int count_l = hal_encoder_get_count_left();
     int count_r = hal_encoder_get_count_right();
     int count_b = hal_encoder_get_count_back();
 
-    // ¼ò»¯´¦Àí: ¼ÙÉè±àÂëÆ÷¼ÆÊı == ÂÖ×Ó×ª¶¯µÄ"µ¥Î»"
-    // Êµ¼ÊĞèÒª¸ù¾İ±àÂëÆ÷·Ö±æÂÊºÍÂÖ×ÓÖ±¾¶¼ÆËãÕæÊµËÙ¶È
-    // ÕâÀï¼ÆËãËÙ¶ÈµÄµ¥Î»ÊÇÏà¶ÔËÙ¶È (mm/sµÈĞ§)
+    // è¿™é‡Œè®¡ç®—é€Ÿåº¦çš„å•ä½æ˜¯ç›¸å¯¹é€Ÿåº¦ (mm/sç­‰æ•ˆ)
+    float speed_l = (float)(count_l * 2 * PI * WHEEL_R * 1000.0000 / (4 * 1024 * 1 * PIT_TIMER));
+    float speed_r = (float)(count_r * 2 * PI * WHEEL_R * 1000.0000 / (4 * 1024 * 1 * PIT_TIMER));  // å³è½®è½¬é€Ÿå–å
+    float speed_b = (float)(count_b * 2 * PI * WHEEL_R * 1000.0000 / (4 * 1024 * 1 * PIT_TIMER));
 
-    float speed_l = (float)(count_l * 2 * PI * WHEEL_R * 1000.0000 / (46.8 * 10.57 * PIT_TIMER));
-    float speed_r = (float)(count_r * 2 * PI * WHEEL_R * 1000.0000 / (46.8 * 10.57 * PIT_TIMER));
-    float speed_b = (float)(count_b * 2 * PI * WHEEL_R * 1000.0000 / (46.8 * 10.57 * PIT_TIMER));
+    // ç´¯è®¡è·ç¦»ï¼Œç”¨äºæƒ¯å¯¼å®ç° ï¼Œè®¡ç®—åº•ç›˜åœ¨ä¸–ç•Œåæ ‡ç³»ä¸‹çš„é€Ÿåº¦åˆ†é‡(x,yè½´é€Ÿåº¦)å¹¶ç´¯åŠ è·¯ç¨‹
+    // 1. é€šè¿‡è½®é€Ÿç¯è®¡ç®—å‡ºå½“å‰åº•ç›˜çš„é€Ÿåº¦åˆ†é‡(vx, vy)ä»¥åŠç”¨äºäº’è¡¥æ»¤æ³¢çš„è§’é€Ÿåº¦(current_wheel2omega)
+    double temp_vx, temp_vy, temp_omega;
+    kinematics_forward_triangle_optimized((double[]) { speed_l, speed_r, speed_b }, WHEEL_L,
+        (double*)&temp_vx, (double*)&temp_vy, (double*)&temp_omega);
+    motion_state.current_vx = (float)temp_vx;
+    motion_state.current_vy = (float)temp_vy;
+    motion_state.current_wheel2omega = (float)temp_omega;
+    // 2. å°†åº•ç›˜é€Ÿåº¦åˆ†é‡æ—‹è½¬åˆ°ä¸–ç•Œåæ ‡ç³»ä¸‹ï¼Œå¹¶ç´¯åŠ åˆ°æ€»è·¯ç¨‹ä¸­(è§’åº¦ä½¿ç”¨çš„æ˜¯èåˆåçš„é™€èºä»ªè§’åº¦è¿›è¡Œç§¯åˆ†ä»¥åŠå¡å°”æ›¼æ»¤æ³¢)
+    // printf(" current_angle:%.2f", motion_state.current_angle);
+    kinematics_odometry_update(motion_state.current_vx, motion_state.current_vy, motion_state.current_angle, PIT_TIMER / 1000.0f);
 
-    // Ó¦ÓÃµÍÍ¨ÂË²¨È¥³ıÔëÉù
+
+
+    // // ã€å…³é”®ä¿®å¤ã€‘å¦‚æœå•ç‰‡æœº/ç¼–ç å™¨åªèƒ½è¯»å‡ºæ­£æ•°ç»å¯¹å€¼é€Ÿåº¦(æ— æ–¹å‘æ„ŸçŸ¥)ï¼Œ
+    // // æˆ‘ä»¬å¿…é¡»ä¾é ç”µæœºä¸‹å‘çš„ PWM ç¬¦å·æ¥å¼ºåˆ¶èµ‹äºˆå®ƒçœŸå®çš„æ–¹å‘ï¼Œå¦åˆ™ä¼šå¯¼è‡´æ·±åº¦å€’è½¬çš„æ­£åé¦ˆæ­»é”ï¼
+    // if (motion_state.motor_duty_l < 0 && speed_l > 0) speed_l = -speed_l;
+    // if (motion_state.motor_duty_r < 0 && speed_r > 0) speed_r = -speed_r;
+    // if (motion_state.motor_duty_b < 0 && speed_b > 0) speed_b = -speed_b;
+
+    // åº”ç”¨ä½é€šæ»¤æ³¢å»é™¤å™ªå£°
     motion_state.wheel_spd_l = low_pass_filter(&filter_wheel_l, speed_l);
     motion_state.wheel_spd_r = low_pass_filter(&filter_wheel_r, speed_r);
     motion_state.wheel_spd_b = low_pass_filter(&filter_wheel_b, speed_b);
+
+    // printf("vx:%.0f vy:%.0f angle:%.2f\n",
+    //     motion_state.current_vx, motion_state.current_vy, motion_state.current_angle);
+
 }
 
-// ================================ ÉèÖÃËÙ¶ÈÖ¸Áî ================================
+// ================================ è®¾ç½®é€Ÿåº¦æŒ‡ä»¤ ================================
 void mw_motion_set_velocity(float vx, float vy, float omega)
 {
     motion_state.target_vx = vx;
@@ -73,21 +99,66 @@ void mw_motion_set_velocity(float vx, float vy, float omega)
     motion_state.target_omega = omega;
 }
 
-// ================================ ½ô¼±Í£Ö¹ ================================
+// ================================ ç´§æ€¥åœæ­¢ ================================
 void mw_motion_emergency_stop(void)
 {
-    // Á¢¼´Í£Ö¹ËùÓĞµç»ú
+    // ç«‹å³åœæ­¢æ‰€æœ‰ç”µæœº
     hal_motor_stop_all();
 
-    // ÖØÖÃÄ¿±êËÙ¶È
+    // é‡ç½®ç›®æ ‡é€Ÿåº¦
     motion_state.target_vx = 0.0f;
     motion_state.target_vy = 0.0f;
     motion_state.target_omega = 0.0f;
 
-    // ÖØÖÃ PID ¿ØÖÆÆ÷
+    // é‡ç½® PID æ§åˆ¶å™¨
     pid_reset(&pid_left);
     pid_reset(&pid_right);
     pid_reset(&pid_back);
 
     // hal_ble_send_string("Emergency stop!\n");
+}
+
+void mw_motion_inertial_navigation(void)
+{
+    static uint8 enter_index = 0;
+
+    // ==================== é¦–æ¬¡è¿›å…¥ï¼šæ‰¾æœ€è¿‘èˆªç‚¹ ====================
+    if (!g_sys_status.init_ready)
+    {
+        enter_index = 0;
+
+        float best_dist2 = 100000000.0f;
+        for (uint8 i = 0; i < POINT_NUM; i++)
+        {
+            float dx = point_x[i] - motion_state.distance_x;
+            float dy = point_y[i] - motion_state.distance_y;
+            float d2 = dx * dx + dy * dy;
+            if (d2 < best_dist2)
+            {
+                best_dist2 = d2;
+                enter_index = i;
+            }
+        }
+        g_sys_status.init_ready = true;
+    }
+
+    // ==================== å½“å‰ç›®æ ‡èˆªç‚¹ ====================
+    float target_x = point_x[enter_index];
+    float target_y = point_y[enter_index];
+
+    // ==================== ä½ç½®è¯¯å·® ====================
+    float error_x = target_x - motion_state.distance_x;
+    float error_y = target_y - motion_state.distance_y;
+    float dist_to_wp = sqrtf(error_x * error_x + error_y * error_y);
+
+    // ==================== åˆ°è¾¾åˆ¤æ–­ ====================
+    if (dist_to_wp < 200.0f)  // 200mm é˜ˆå€¼
+    {
+        enter_index = (enter_index + 1) % POINT_NUM;  // å¾ªç¯éå†
+    }
+
+    // ==================== è¾“å‡ºåˆ° PID é“¾ ====================
+    motion_state.target_x = error_x;
+    motion_state.target_y = error_y;
+    // printf("index:%d,target:%.1f ,%.1f,error:%.1f ,%.1f\r\n", enter_index, target_x, target_y, error_x, error_y);
 }

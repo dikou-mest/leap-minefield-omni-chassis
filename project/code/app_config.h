@@ -1,105 +1,176 @@
-/*
-  ���ļ����ڷ���С�����̵����������ú궨��
-  ע�⣺����ע������ GB2312 ���棨�༭���������ֶ����ñ��룩
-  ����ٷ� SDK / �������ж�Ӧ�������ź꣬���ڴ˴���ע�ͱ�����ʹ�ÿ��еĺꡣ
-  �����ȸ���ռλ�����ź꣬ʵ���������û����շ��䡣
-*/
+
 #ifndef _APP_CONFIG_H_
 #define _APP_CONFIG_H_
 
 #include "common_typedef.h"
-// ============================= Ӳ���������� =============================
+// ============================= 硬件引脚配置 =============================
 
-// ----------- ADC ���� -----------
-// ���ڵ�Դ���� ADC ͨ��
+// ----------- ADC 配置 -----------
+// 用于电源检测的 ADC 通道
 #define POWER_ADC_CHANNEL ADC0_CH03_P06_3
 
-// ----------- GPIO ����: LED ������ ���� -----------
-// LED��1������0��
-#define LED1_PIN P11_1 // LED1 ָʾ��
-#define LED2_PIN P18_5 // LED2 ָʾ��
-#define LED3_PIN P23_4 // LED3 ָʾ��
-// ������Ϊ GPO �������1�죬��0����
-#define BUZZER_PIN P07_2 // ������
-// ������غ궨����zf_device_key.h��
+// ----------- GPIO 配置: LED 蜂鸣器 按键 -----------
+// LED置1亮，置0灭
+#define LED1_PIN P11_1 // LED1 指示灯
+#define LED2_PIN P18_5 // LED2 指示灯
+#define LED3_PIN P23_4 // LED3 指示灯
+// 蜂鸣器为 GPO 输出，置1响，置0不响
+#define BUZZER_PIN P07_2 // 蜂鸣器
+// 按键相关宏定义于zf_device_key.h中
 
-// ----------- ��� PWM ͨ������ -----------
+// ----------- 电机 PWM 通道配置 -----------
 // L -- CH20  R -- CH58  B -- 27
-// ��� PWM ͨ����ռλ�������ʵ�� CYT4BB PWM ��Դ���䣩
-#define MOTOR_L_PWM_CH TCPWM_CH31_P10_3 // ���� PWM
-#define MOTOR_B_PWM_CH TCPWM_CH53_P18_4 // ���� PWM
-#define MOTOR_R_PWM_CH TCPWM_CH47_P20_3 // ���� PWM
+// 电机 PWM 通道（占位，需根据实际 CYT4BB PWM 资源分配）
+#define MOTOR_B_PWM_CH TCPWM_CH31_P10_3 // 后轮 PWM
+#define MOTOR_R_PWM_CH TCPWM_CH47_P20_3 // 右轮 PWM
+#define MOTOR_L_PWM_CH TCPWM_CH53_P18_4 // 左轮 PWM
 
-// ----------- ���������� -----------
-// ������������ռλ��ʹ�� zf_driver_encoder.h �е�ö�٣�
-#define ENCODER_L_INDEX TC_CH20_ENCODER // ���ֱ�����
-#define ENCODER_B_INDEX TC_CH58_ENCODER // ���ֱ�����
-#define ENCODER_R_INDEX TC_CH27_ENCODER // ���ֱ�����
+// ----------- 编码器配置 -----------
+// 编码器索引（占位，使用 zf_driver_encoder.h 中的枚举）
+#define ENCODER_R_INDEX TC_CH20_ENCODER // 右轮编码器
+#define ENCODER_L_INDEX TC_CH58_ENCODER // 左轮编码器
+#define ENCODER_B_INDEX TC_CH27_ENCODER // 后轮编码器
 
-// ----------- ���������� -----------
-#define LIN_1 P09_1
-#define LIN_2 P10_1
+// ----------- 编码器配置 -----------
+#define BIN_1 P09_1
+#define BIN_2 P10_1
+#define LIN_1 P18_0
+#define LIN_2 P18_2
 #define RIN_1 P19_4
 #define RIN_2 P20_1
-#define BIN_1 P18_0
-#define BIN_2 P18_2
 
-// ============================= CAN ͨ������ =============================
-// CAN ʹ���� SDK �ṩ�� canfd ����
+
+// ============================= 硬件引脚配置 =============================
+
+// ============================= CAN 通信配置 =============================
+// CAN 使用由 SDK 提供的 canfd 驱动
 #define CAN_DEBUG 0
-#define CAN_BAUDRATE 500000 // CAN ������ 500kbps
+#define CAN_BAUDRATE 500000 // CAN 波特率 500kbps
 
-// CAN ����ʱ�� (PCLK_CAN) �� ����Ϊʵ�� CAN ����ʱ��Ƶ�ʣ�Hz����
-// 80 MHz��HFCLK2 = 80 MHz�����ɸ��� M0 / BSP ʱ�������޸ġ�
+// CAN 外设时钟 (PCLK_CAN) — 设置为实际 CAN 外设时钟频率（Hz）。
+// 80 MHz（HFCLK2 = 80 MHz），可根据 M0 / BSP 时钟配置修改。
 #define PCLK_CAN 80000000UL // HFCLK2 = 80 MHz
 
-// can ����ʹ�õ�ͨ��(���������ֲ�,p0.2,p0.3��Ӧcan0_channel1)
+// can 驱动使用的通道(查阅数据手册,p0.2,p0.3对应can0_channel1)
 #define CAN_PORT CY_CANFD0_1_TYPE
-#define CAN_GPIO_PRT0 GPIO_PRT0 // ����GPIO��ʼ��
-#define CAN_TX_PIN 2            // ��ʾ�ڻ���ַCY_CANFD0_3_TYPE�ϵ�P3 �˿�(��P3_0)
+#define CAN_GPIO_PRT0 GPIO_PRT0 // 用于GPIO初始化
+#define CAN_TX_PIN 2            // 表示在基地址CY_CANFD0_3_TYPE上的P3 端口(即P3_0)
 #define CAN_RX_PIN 3
-#define CAN_TX_HSIOM HSIOM_SEL_ACT_9        // CAN TX ���ŵ� HSIOM ѡ�� (ACT#9 num:21)����оƬ�ֲ�ɵ�
-#define CAN_RX_HSIOM HSIOM_SEL_ACT_9        // CAN RX ���ŵ� HSIOM ѡ�� ,ѡ�����Ÿ��ù���
-#define CAN0_IRQn                           // ʹ��can0�ж�
-#define CAN_USE_ISR CPUIntIdx0_IRQn         // CAN�жϽ�����ӳ����ж���(���ص�cpu0������)
-#define CAN_IRQN canfd_0_interrupts0_1_IRQn // CAN�ж���������
-#define CAN_BYTWIDTH 8                      // CAN�����ֽڿ���
+#define CAN_TX_HSIOM HSIOM_SEL_ACT_9        // CAN TX 引脚的 HSIOM 选择 (ACT#9 num:21)查阅芯片手册可得
+#define CAN_RX_HSIOM HSIOM_SEL_ACT_9        // CAN RX 引脚的 HSIOM 选择 ,选择引脚复用功能
+#define CAN0_IRQn                           // 使能can0中断
+#define CAN_USE_ISR CPUIntIdx0_IRQn         // CAN中断接收所映射的中断线(挂载到cpu0总线上)
+#define CAN_IRQN canfd_0_interrupts0_1_IRQn // CAN中断向量配置
+#define CAN_BYTWIDTH 8                      // CAN数据字节宽度
+#define CAN_RESOPND_DELAY_MS 400             // CAN响应延迟时间 (ms)(为了弥补连通域相连的问题，利用惯性延缓响应)(值需要小于500ms,否则越界)
+// ============================= CAN 通信配置 =============================
 
-// ============================= �˶�ѧ�������� =============================
-#define WHEEL_R 35.0f        // ���Ӱ뾶 (mm) - �����ʵ�ʵ���
-#define WHEEL_L 140.0f       // ���ӵ����ľ��� (mm) - ����Բ�ܰ뾶 - �����ʵ�ʵ���
-#define ZONE_VELOCITY 740.0f // PWM����(PWM���ֵ)
+// ============================= 运动学参数配置 =============================
+#define WHEEL_R 29.0f        // 轮子半径 (mm) - 需根据实际调整
+#define WHEEL_L 140.0f         // 轮子到中心距离 (mm) - 三轮圆周半径 - 需根据实际调整
+#define ZONE_VELOCITY 900.0f // PWM死区(PWM输出值)
+#define OVERALL_MAX_SPEED 900.0f  // 整体速度最大值 (mm/s) - 需根据实际调整
+#define WHEEL_MAX_SPEED 2000.0f // 轮子最大线速度 (mm/s) - 需根据实际调整
+#define WHEEL_MAX_ANGULAR_SPEED 900.0f // 轮子最大角速度控制用的线速度 (rad/s) - 需根据实际调整
+// ============================= 运动学参数配置 =============================
 
-// ============================= PID ���������� =============================
-// PID �������
-#define PID_OUTPUT_MAX 1000 // ����ʽPID����޷�(PWM����Ϊ10000)
-#define PID_OUTPUT_MIN -1000
+// ============================= PID 控制器参数 =============================
+// PID 输出限制
+#define PID_OUTPUT_MAX 5000 // 位置式PID输出限幅(PWM最大可为10000)
+#define PID_OUTPUT_MIN -5000
+#define K_FEEDFORWARD  2.50f // 前馈增益(用于速度环PID)
+#define ANGLE_DEAD_ZONE 1.50f // 角度环死区 (°)
+#define MOVING_THRESHOLD 70.00f // 角度环运动检测阈值 (°/s)
+#define ANGLE_DEAD_ZONE_OUTPUT 8.00f
+// ============================= PID 控制器参数 =============================
 
-// ============================= ��ͨ�˲����� =============================
-#define FILTER_ALPHA 0.1f // �˲�ϵ�� (0.1-0.3 ֮��Ϻ�)
+// ============================= 低通滤波配置 =============================
+#define FILTER_ALPHA 0.1f // 滤波系数 (0.1-0.3 之间较好)
 #define FILTER_GYRO_ALPHA 0.01f
-// ============================= ϵͳ��ʱ���� =============================
-#define CAN_CMD_TIMEOUT 3000    // CAN ���ʱʱ�� (3��)
-#define MOTION_UPDATE_PERIOD 50 // �˶����Ƹ������� (ms)
+// ============================= 低通滤波配置 =============================
 
-// ============================= ��׼��ѹ���� =============================
-#define BATTERY_VOLTAG_MIN 14.0f // �����С��ѹ (V)
+// ============================= 系统超时配置 =============================
+#define CAN_CMD_TIMEOUT 1.5    // CAN 命令超时时间
+#define MOTION_UPDATE_PERIOD 50 // 运动控制更新周期 (ms)
+// ============================= 系统超时配置 =============================
 
-// ============================= PIT��ʱ���� =============================
-#define PIT_TIMER 5 // ��λms
+// ============================= 标准电压配置 =============================
+#define BATTERY_VOLTAG_MIN 14.8f // 电池最小电压 (V)
+// ============================= 标准电压配置 =============================
 
-// ============================= ��Ļ���������� =============================
-#define BLE_MAX_RX_LEN 64 // �������յ���һ֡�������ݳ���
+// ============================= PIT定时配置 =============================
+#define PIT_TIMER 5 // 单位ms
+// ============================= PIT定时配置 =============================
 
-// ============================= flash���� =============================
-#define FLASH_TEST_ADDR (CY_WFLASH_LG_SBM_BASE + 0x1000) // Work Flash ��ʼ��ַ + 4KB
-#define PID_OFFSET 500                                 // ����PID��ƫ����,ȷ��д��flashʱPIDΪ��ֵ
-// ============================= ������Ϣ��غ궨�� =============================
-#define DEBUG_FLAG 0 // debug���ڴ�ӡ������Ϣ(115200������)
+// ============================= 屏幕和蓝牙配置 =============================
+#define BLE_MAX_RX_LEN 64 // 蓝牙接收到的一帧最大的数据长度
+// ============================= 屏幕和蓝牙配置 =============================
 
-#define BEE_FALG 0 // �Ƿ���������
+// ============================= flash配置 =============================
+#define FLASH_TEST_ADDR (CY_WFLASH_LG_SBM_BASE + 0x1000) // Work Flash 起始地址 + 4KB
+#define PID_OFFSET 500                                 // 设置PID的偏移量,确保写入flash时PID为正值
+// ============================= flash配置 =============================
 
-#define DISPLAY_FLAG 1 // �Ƿ�ʹ��tft��Ļ��ӡ������Ϣ(SPIͨ��)
-// ��Ļ�������������ڸ����豸������zf_device_ips114.h / zf_device_ble6a20.h�������ж���
+// ============================= 调试信息相关宏定义 =============================
+#define DEBUG_FLAG 0 // debug串口打印调试信息(115200波特率)
+
+#define BEE_FALG 0 // 是否开启蜂鸣器
+
+#define DISPLAY_FLAG 1 // 是否使用tft屏幕打印调试信息(SPI通信)
+// 屏幕、蓝牙的引脚在各自设备驱动（zf_device_ips114.h / zf_device_ble6a20.h）中已有定义
+// ============================= 调试信息相关宏定义 =============================
+
+// ============================= 陀螺仪算法相关宏定义 =============================
+/* ---------- 宏定义配置 ---------- */
+// 1. 是否使用编码器辅助判断偏航角零偏 (0: 默认关闭, 仅靠IMU静止检测; 1: 开启)
+#define USE_ENCODER_FOR_YAW_BIAS 1
+
+// 2. 是否使用编码器偏航角融合 (0: 默认关闭, 纯IMU; 1: 开启, 编码器推算角速度积分后与IMU互补滤波)
+#define USE_ENCODER_FOR_YAW_FUSION 0
+
+// 编码器融合权重: 越大编码器影响越大, 推荐 0.01~0.05
+//   weight=0.01: IMU为主, 编码器缓慢修正漂移 (~1.7s时间常数 @5ms周期)
+//   weight=0.05: 编码器为主, 快速消除漂移 (~0.1s时间常数)
+#define ENCODER_YAW_WEIGHT 0.02f
+
+// 编码器最小角速度阈值 (rad/s): 低于此值不进行融合, 避免静止/极慢速时编码器噪声干扰
+#define ENCODER_YAW_MIN_OMEGA 0.005f  // ~0.3°/s
+
+// 兼容 M_PI 宏定义
+#ifndef M_PI
+#define M_PI 3.14159265358979323846f
+#endif
+// ============================= 陀螺仪算法相关宏定义 =============================
+
+
+// ============================= 惯导场地定点配置 =============================
+/*
+________________________________________________________________________________
+|       point1---------------------point2                         point5       |
+|        |                           |                               |         |
+|        |                           |                               |         |
+|        |                           |                               |         |
+|        |                           |                               |         |
+|        |                           |                               |         |
+|        |                           |                               |         |
+|        |                           |                               |         |
+|        |                           |                               |         |
+|        |                           |                               |         |
+|        |                           |                               |         |
+|        |                           |                               |         |
+|       point0                     point3-------------------------point4       |
+|_____________________________________car______________________________________|
+length: 7000mm
+width:  5000mm
+移动顺序: point0 -> point1 -> point2 -> point3 -> point4 -> point5 -> point0 -> point1 -> ...
+*/
+#define POINT_NUM 6 // 场地定点数量(4或6)
+#define SIZE_BIAS 500.0f // 场地偏移量 (mm)(四周留空白，避免碰撞)
+#define SIZE_LENGTH 7000.0f // 场地长度 (mm)
+#define SIZE_WIDTH 5000.0f  // 场地宽度 (mm)
+
+#define START_POINT_X 0 // 起始点X坐标 (mm)
+#define START_POINT_Y 0 // 起始点Y坐标 (mm)
+// ============================= 惯导场地定点配置 =============================
 
 #endif

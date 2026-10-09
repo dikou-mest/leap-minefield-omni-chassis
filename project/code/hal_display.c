@@ -1,21 +1,21 @@
-/* ¼òµ¥µÄ tft180 ·â×°ÊµÏÖ£¬µ÷ÓÃ¿âÖĞµÄ tft180 ½Ó¿Ú */
+/* ç®€å•çš„ tft180 å°è£…å®ç°ï¼Œè°ƒç”¨åº“ä¸­çš„ tft180 æ¥å£ */
 
 /*
-1.Ö÷½çÃæ£ºÏÔÊ¾µçÑ¹£¬µ±Ç°×´Ì¬
-2.²ÎÊıµ÷½Ú½çÃæ£ºangle_pid_value£¬speed_pid_l_value£¬speed_pid_r_value£¬speed_pid_b_value
-3.imuÊä³öÊı¾İ,encoderÊä³öÊı¾İ
-4.±£´æµ±Ç°²ÎÊıÖÁflash,Çå³şµ±Ç°µ÷½Ú²ÎÊı,imu660raÇå³şz_angle»ı·ÖÀÛ¼Ó
+1.ä¸»ç•Œé¢ï¼šæ˜¾ç¤ºç”µå‹ï¼Œå½“å‰çŠ¶æ€
+2.å‚æ•°è°ƒèŠ‚ç•Œé¢ï¼šangle_pid_valueï¼Œspeed_pid_l_valueï¼Œspeed_pid_r_valueï¼Œspeed_pid_b_value
+3.imuè¾“å‡ºæ•°æ®,encoderè¾“å‡ºæ•°æ®
+4.ä¿å­˜å½“å‰å‚æ•°è‡³flash,æ¸…æ¥šå½“å‰è°ƒèŠ‚å‚æ•°,imu660raæ¸…æ¥šz_angleç§¯åˆ†ç´¯åŠ 
 
-°´¼üÏà¹Ø:key1,key2ÇĞ»»Ä£Ê½,key3³¤°´ÇĞ»»µ½ÏÂÒ»½çÃæ,key4³¤°´ÇĞ»»µ½ÉÏÒ»½çÃæ
+æŒ‰é”®ç›¸å…³:key1,key2åˆ‡æ¢æ¨¡å¼,key3é•¿æŒ‰åˆ‡æ¢åˆ°ä¸‹ä¸€ç•Œé¢,key4é•¿æŒ‰åˆ‡æ¢åˆ°ä¸Šä¸€ç•Œé¢
 */
 
 #include "hal_display.h"
 
 /**
  *
- * @brief ³õÊ¼»¯tft180,SPIÇı¶¯,ÊúÆÁÄ£Ê½,6X8×ÖÌå,°×µ×ºÚ×Ö,Íê³ÉºóÇåÆÁ
+ * @brief åˆå§‹åŒ–tft180,SPIé©±åŠ¨,ç«–å±æ¨¡å¼,6X8å­—ä½“,ç™½åº•é»‘å­—,å®Œæˆåæ¸…å±
  *
- * @note ¸Ãº¯ÊıÎŞ²ÎÊı£¬Ò²ÎŞ·µ»ØÖµ¡£
+ * @note è¯¥å‡½æ•°æ— å‚æ•°ï¼Œä¹Ÿæ— è¿”å›å€¼ã€‚
  */
 void hal_display_init(void)
 {
@@ -23,29 +23,29 @@ void hal_display_init(void)
     tft180_init();
     tft180_set_font(TFT180_6X8_FONT);
     tft180_set_color(RGB565_BLACK, RGB565_WHITE);
-    ips200_clear();
+    tft180_clear();
 }
 
 void hal_display_home_screen(void)
 {
     char text[30] = { 0 };
-    static uint8 write_flag = 0; // ÓÃÓÚ¿ØÖÆÊÇ·ñĞ´Èëflash
+    static uint8 write_flag = 0; // ç”¨äºæ§åˆ¶æ˜¯å¦å†™å…¥flash
     key3_state = key_get_state(KEY_3);
     if (key3_state == KEY_LONG_PRESS && key3_last_state != KEY_LONG_PRESS)
-        g_sys_status.flash_read_flag = !g_sys_status.flash_read_flag; // ÇĞ»»ÊÇ·ñ´Óflash¶ÁÈ¡²ÎÊı
+        g_sys_status.flash_read_flag = !g_sys_status.flash_read_flag; // åˆ‡æ¢æ˜¯å¦ä»flashè¯»å–å‚æ•°
     key4_state = key_get_state(KEY_4);
     if (key4_state == KEY_LONG_PRESS && key4_last_state != KEY_LONG_PRESS)
     {
-        hal_write_data_to_flash(); // ½«²ÎÊıĞ´Èëflash
+        hal_write_data_to_flash(); // å°†å‚æ•°å†™å…¥flash
         write_flag = 1;
     }
-    sprintf(text, "HOME_SCREEN"); // ÏÔÊ¾µç³ØµçÑ¹
+    sprintf(text, "HOME_SCREEN"); // æ˜¾ç¤ºç”µæ± ç”µå‹
     tft180_show_string(0, 0, text);
-    sprintf(text, "Battery: %.2fV", g_sys_status.battery_voltag); // ÏÔÊ¾µç³ØµçÑ¹
+    sprintf(text, "Battery: %.2fV", g_sys_status.battery_voltag); // æ˜¾ç¤ºç”µæ± ç”µå‹
     tft180_show_string(0, 20, text);
-    sprintf(text, "system_state: %d", g_sys_status.state); // ÏÔÊ¾µç³ØµçÑ¹
+    sprintf(text, "system_state: %d", g_sys_status.state); // æ˜¾ç¤ºç”µæ± ç”µå‹
     tft180_show_string(0, 40, text);
-    sprintf(text, "can_Receive: %d", motion_state.can_receive);
+    sprintf(text, "rec_x:%.1f,rec_y:%.1f", motion_state.target_x / 10.0, motion_state.target_y / 10.0); // æ˜¾ç¤ºcanæ¥æ”¶çš„ç›®æ ‡åæ ‡
     tft180_show_string(0, 60, text);
     sprintf(text, "while_time: %f", (g_sys_status.tick - g_sys_status.last_tick) * 1.000 / (1000 * 1000));
     tft180_show_string(0, 80, text);
@@ -59,9 +59,9 @@ void hal_display_home_screen(void)
 
 void hal_display_params(void)
 {
-    static uint32 params_num = 0; // ÓÃÓÚ¿ØÖÆ²ÎÊıµ÷½Ú
+    static uint32 params_num = 0; // ç”¨äºæ§åˆ¶å‚æ•°è°ƒèŠ‚
     char text[30] = { 0 };
-    sprintf(text, "PARAMS_SCREEN"); // ÏÔÊ¾µç³ØµçÑ¹
+    sprintf(text, "PARAMS_SCREEN"); // æ˜¾ç¤ºç”µæ± ç”µå‹
     tft180_show_string(0, 0, text);
     sprintf(text, "ang:p%.2f i%.2f d%.2f", angle_pid_value.kp, angle_pid_value.ki, angle_pid_value.kd);
     // printf(text, "ang:p%.2f i%.2f d%.2f", angle_pid_value.kp, angle_pid_value.ki, angle_pid_value.kd);
@@ -219,7 +219,7 @@ void hal_display_params(void)
 void hal_display_sensor(void)
 {
     char text[30] = { 0 };
-    sprintf(text, "SENSOR_SCREEN"); // ÏÔÊ¾µç³ØµçÑ¹
+    sprintf(text, "SENSOR_SCREEN"); // æ˜¾ç¤ºç”µæ± ç”µå‹
     tft180_show_string(0, 0, text);
     sprintf(text, "z_angle:%.2f", motion_state.current_angle);
     tft180_show_string(0, 20, text);
@@ -231,4 +231,4 @@ void hal_display_sensor(void)
     tft180_show_string(0, 80, text);
 }
 
-//  ÆäÓà¹¦ÄÜ¼ûzf_device_tft180ÖĞÏÔÊ¾º¯Êı
+//  å…¶ä½™åŠŸèƒ½è§zf_device_tft180ä¸­æ˜¾ç¤ºå‡½æ•°
