@@ -572,7 +572,7 @@ void can_receive_test(void)
     uint8 ret = hal_can_receive_motion_cmd();
     if (ret)
     {
-        printf("CAN Receive: %f ,%f\n", motion_state.target_x, motion_state.target_y);
+        printf("CAN Receive: %f ,%f\n", motion_state.temp_x, motion_state.temp_y);
     }
     system_delay_ms(5);
     init_flag = 1;
@@ -580,7 +580,7 @@ void can_receive_test(void)
 
 void display_test(void)
 {
-    uint8 init_flag = 0;
+    static uint8 init_flag = 0;
     if (!init_flag)
     {
         hal_display_init();
@@ -593,7 +593,7 @@ void display_test(void)
 
 void flash_test(void)
 {
-    uint8 init_flag = 0;
+    static uint8 init_flag = 0;
     if (!init_flag)
     {
         hal_flash_init();

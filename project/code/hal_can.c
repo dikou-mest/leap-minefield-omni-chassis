@@ -284,7 +284,7 @@ int32_t hal_can_send(can_frame_t* frame)
     }
 }
 
-// ================================ CAN 接收数据 ================================
+// ================================ CAN 接收数据 (底层环形缓冲区出队) ================================
 int32_t hal_can_receive(can_frame_t* frame)
 {
     if (frame == NULL)
@@ -298,40 +298,13 @@ int32_t hal_can_receive(can_frame_t* frame)
         return 0; // 无新数据
     }
 
-    // 复制数据
-    memcpy(frame, &can_rx_buffer[can_rx_tail], sizeof(can_frame_t));
+    // 复制数据出队
+    memcpy(frame, (void*)&can_rx_buffer[can_rx_tail], sizeof(can_frame_t));
 
     // 更新读指针，每个指针是一帧can数据(包括id,dlc,data)
     can_rx_tail = (can_rx_tail + 1) % CAN_RX_BUFFER_SIZE;
 
-
-    // ========================================================================
-    if (frame->id == CAN_MSG_ID_MOTION_CMD && frame->dlc == CAN_BYTWIDTH) // 八字节且id相同
-    {
-        // printf("%s\r\n", can_frame.data); // debug
-        if ((frame->data[0] == '0' || frame->data[0] == '1') && (frame->data[4] == '0' || frame->data[4] == '1')) // 包头包尾确定
-        {
-            float temp_x = 0, temp_y = 0;
-            if (frame->data[0] == '0')
-                temp_x = (float)((frame->data[1] - '0') * 100 + (frame->data[2] - '0') * 10 + (frame->data[3] - '0'));
-            else if (frame->data[0] == '1')
-                temp_x = -(float)((frame->data[1] - '0') * 100 + (frame->data[2] - '0') * 10 + (frame->data[3] - '0'));
-            if (frame->data[4] == '0')
-                temp_y = (float)((frame->data[5] - '0') * 100 + (frame->data[6] - '0') * 10 + (frame->data[7] - '0'));
-            else if (frame->data[4] == '1')
-                temp_y = -(float)((frame->data[5] - '0') * 100 + (frame->data[6] - '0') * 10 + (frame->data[7] - '0'));
-            if (temp_x == 999 && temp_y == 999) // 特例: 999表示无效数据
-                return 0;
-            motion_state.temp_x = temp_y;
-            motion_state.temp_y = temp_x;
-            motion_state.can_receive = 1;
-            return 1;
-        }
-    }
-    return 0; // 数据无效
-    // ========================================================================
-
-    return 1; // 有新数据
+    return 1; // 成功出队一帧数据
 }
 
 // ================================ CAN 接收运动控制命令(轮询模式) ================================
@@ -349,22 +322,31 @@ int32_t hal_can_receive(can_frame_t* frame)
 uint8 hal_can_receive_motion_cmd(void)
 {
     can_frame_t can_frame = { 0 };
-    uint8 ret = hal_can_receive(&can_frame);
-    if (ret)
+    int32_t ret = hal_can_receive(&can_frame);
+    if (ret > 0)
     {
         if (can_frame.id == CAN_MSG_ID_MOTION_CMD && can_frame.dlc == CAN_BYTWIDTH) // 八字节且id相同
         {
-            // printf("%s\r\n", can_frame.data); // debug
-            if ((can_frame.data[0] == '0' || can_frame.data[0] == '1') && (can_frame.data[4] == '0' || can_frame.data[4] == '1')) // 包头包尾确定
+            if ((can_frame.data[0] == '0' || can_frame.data[0] == '1') && (can_frame.data[4] == '0' || can_frame.data[4] == '1')) // 符号位确定
             {
+                float raw_x = 0, raw_y = 0;
                 if (can_frame.data[0] == '0')
-                    motion_state.target_x = (float)((can_frame.data[1] - '0') * 100 + (can_frame.data[2] - '0') * 10 + (can_frame.data[3] - '0'));
+                    raw_x = (float)((can_frame.data[1] - '0') * 100 + (can_frame.data[2] - '0') * 10 + (can_frame.data[3] - '0'));
                 else if (can_frame.data[0] == '1')
-                    motion_state.target_x = -(float)((can_frame.data[1] - '0') * 100 + (can_frame.data[2] - '0') * 10 + (can_frame.data[3] - '0'));
+                    raw_x = -(float)((can_frame.data[1] - '0') * 100 + (can_frame.data[2] - '0') * 10 + (can_frame.data[3] - '0'));
+
                 if (can_frame.data[4] == '0')
-                    motion_state.target_y = (float)((can_frame.data[5] - '0') * 100 + (can_frame.data[6] - '0') * 10 + (can_frame.data[7] - '0'));
+                    raw_y = (float)((can_frame.data[5] - '0') * 100 + (can_frame.data[6] - '0') * 10 + (can_frame.data[7] - '0'));
                 else if (can_frame.data[4] == '1')
-                    motion_state.target_y = -(float)((can_frame.data[5] - '0') * 100 + (can_frame.data[6] - '0') * 10 + (can_frame.data[7] - '0'));
+                    raw_y = -(float)((can_frame.data[5] - '0') * 100 + (can_frame.data[6] - '0') * 10 + (can_frame.data[7] - '0'));
+
+                if (raw_x == 999.0f && raw_y == 999.0f) // 特例: 999表示无效数据
+                    return 0;
+
+                // 配合车体物理坐标系映射至 400ms 延迟队列输入
+                motion_state.temp_x = raw_y;
+                motion_state.temp_y = raw_x;
+                motion_state.can_receive = 1;
                 return 1;
             }
         }

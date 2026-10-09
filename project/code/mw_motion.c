@@ -111,11 +111,23 @@ void mw_motion_emergency_stop(void)
     motion_state.target_omega = 0.0f;
 
     // 重置 PID 控制器
-    pid_reset(&pid_left);
-    pid_reset(&pid_right);
-    pid_reset(&pid_back);
+    pid_reset(&speed_pid_l);
+    pid_reset(&speed_pid_r);
+    pid_reset(&speed_pid_b);
+    pid_reset(&angle_pid);
+    pid_reset(&overall_pid_x);
+    pid_reset(&overall_pid_y);
 
-    // hal_ble_send_string("Emergency stop!\n");
+    // 清空电机累加占空比与目标轮速，防止再次启动时暴冲飞车
+    motion_state.motor_duty_l = 0;
+    motion_state.motor_duty_r = 0;
+    motion_state.motor_duty_b = 0;
+    motion_state.wheel_tar_l = 0.0f;
+    motion_state.wheel_tar_r = 0.0f;
+    motion_state.wheel_tar_b = 0.0f;
+    motion_state.wheel_angle2tar_l = 0.0f;
+    motion_state.wheel_angle2tar_r = 0.0f;
+    motion_state.wheel_angle2tar_b = 0.0f;
 }
 
 void mw_motion_inertial_navigation(void)

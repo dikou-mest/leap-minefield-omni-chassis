@@ -20,9 +20,8 @@ void PIT_CH0_Callback(void)
         key_state1 = key_get_state(KEY_1);
         key_state2 = key_get_state(KEY_2);
         key_state3 = key_get_state(KEY_3);
-        if (DEBUG_FLAG)
-            printf("key1:%d,key2:%d,key3:%d\r\n", key_state1, key_state2, key_state3);
-
+        // if (DEBUG_FLAG)
+        //     printf("key1:%d,key2:%d,key3:%d\r\n", key_state1, key_state2, key_state3);
 
         // =================================霍尔传感器更新＋惯导累加路程＋编码器角速度估算(轮线速度更新到motion_state.wheel_spd_l,motion_state.wheel_spd_r,motion_state.wheel_spd_b,current_vx,currnet_vy) =================================//
         mw_motion_update_wheel_speed();
@@ -46,12 +45,11 @@ void PIT_CH0_Callback(void)
         float z_omega = 0;
         motion_state.current_angle = attitude_update_quat_yaw_integrate_optimized(&imu_value, &z_omega, PIT_TIMER / 1000.000);
 
-        if (DEBUG_FLAG)
-            printf("z_angle_get:%.2f \r\n", motion_state.current_angle);
+        // if (DEBUG_FLAG)
+        //     printf("z_angle_get:%.2f \r\n", motion_state.current_angle);
 
-
-        if (DEBUG_FLAG)
-            printf("wheel_spd_l: %f,wheel_spd_r: %f,wheel_spd_b: %f\r\n", motion_state.wheel_spd_l, motion_state.wheel_spd_r, motion_state.wheel_spd_b);
+        // if (DEBUG_FLAG)
+        //     printf("wheel_spd_l: %f,wheel_spd_r: %f,wheel_spd_b: %f\r\n", motion_state.wheel_spd_l, motion_state.wheel_spd_r, motion_state.wheel_spd_b);
         //========================================================原始数据获取========================================================//
 
         //========================================================进行pid计算========================================================//
@@ -65,8 +63,8 @@ void PIT_CH0_Callback(void)
             mw_motion_inertial_navigation(); // 在can未接收到数据，进行惯导跑圈进行处理
         }
 
-        if (DEBUG_FLAG)
-            printf("PIT_CH0_Callback\r\n");
+        // if (DEBUG_FLAG)
+        //     printf("PIT_CH0_Callback\r\n");
 
         //==========================速度环15ms进行一次计算==========================//
         if (inter_count % 3 == 0)

@@ -287,29 +287,21 @@ void system_update(void)
     //     g_sys_status.can_receive_last_tick = g_sys_status.tick;
     // }
 
-    // 使用hal_can_receive(&frame);函数
-
-    can_frame_t frame = { 0 };
-    uint8 ret = hal_can_receive(&frame); // 直接将can数据的运动数据赋值到motion_state中，实时刷新(具体实现见can接收中断回调函数)
+    // 轮询接收并解析 CAN 运动控制命令
+    uint8 ret = hal_can_receive_motion_cmd();
     if (ret)
     {
-        g_sys_status.init_ready = false; // 接收到can数据后，重新初始化惯导定点
-        printf("CAN Receive: %f ,%f\n", motion_state.target_x, motion_state.target_y);
+        g_sys_status.init_ready = false; // 接收到新 CAN 命令，重新初始化惯导定点
+        printf("CAN Receive: %f ,%f\n", motion_state.temp_x, motion_state.temp_y);
         g_sys_status.can_receive_last_tick = g_sys_status.tick;
     }
-    char text[64] = { 0 };
-    snprintf(text, sizeof(text), "rec_x:%.1f,rec_y:%.1f", motion_state.target_x, motion_state.target_y);
-    uart_write_string(UART_1, text);
-    // // 蓝牙通信,将值赋给motion_state.target_x等(调试专用)
-    // if (hal_ble_rx_interrupt_flag)
-    // {
-    //     hal_ble_rx_interrupt_flag = 0;
-    //     hal_ble_rx_callback();
-    // }
-    // // 蓝牙通信,将值赋给motion_state.target_x等(调试专用)
-    // char text[64] = { 0 };
-    // sprintf(text, "Received data from BLE: target_x = %.2f, target_y = %.2f\r\n", motion_state.target_x, motion_state.target_y);
-    // hal_ble_send_string(text);
+
+    // 蓝牙通信接收中断标志位检查
+    if (hal_ble_rx_interrupt_flag)
+    {
+        hal_ble_rx_interrupt_flag = 0;
+        hal_ble_rx_callback();
+    }
 
     // 按键检测(切换菜单相关按键)
     key2_state = key_get_state(KEY_2);

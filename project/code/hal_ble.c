@@ -2,7 +2,7 @@
 #include "hal_ble.h"
 
 fifo_struct ble6a20_fifo;
-uint8 hal_ble_rx_interrupt_flag = 0;
+volatile uint8 hal_ble_rx_interrupt_flag = 0;
 void hal_ble_init(void)
 {
     ble6a20_init();
@@ -127,5 +127,4 @@ void hal_ble_rx_callback(void)
             }
         }
     }
-    hal_ble_rx_interrupt_flag = 1;
 }

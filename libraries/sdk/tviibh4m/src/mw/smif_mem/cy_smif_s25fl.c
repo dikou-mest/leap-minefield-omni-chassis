@@ -639,7 +639,7 @@ cy_en_smif_status_t Cy_SMIF_S25FL_WriteEnable(volatile cy_stc_smif_reg_t* base,
 ****************************************************************************//**
 *
 * The Clear Status Register command clears the WIP (SR1V[0]), WEL (SR1V[1]),
-* P_ERR (SR2V[5]), and E_ERR (SR2V[6]) bits to  Åg0Åh.
+* P_ERR (SR2V[5]), and E_ERR (SR2V[6]) bits to  ‰π¨0‰π≠.
 * Write Enable is required before calling this function.
 
 * \param base

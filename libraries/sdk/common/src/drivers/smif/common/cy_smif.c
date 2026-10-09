@@ -52,7 +52,7 @@ cy_en_smif_mode_t Cy_SMIF_GetMode(volatile cy_stc_smif_reg_t *base)
 ****************************************************************************//**
 *
 * This function set the connection of the
-* IP's data lines (spi_data[0], Åc, spi_data[7]) to the
+* IP's data lines (spi_data[0], ‰πß, spi_data[7]) to the
 * device's data lines (SI/IO0, SO/IO1, IO2, IO3, IO4, IO5, IO6, IO7)
 *
 * \param device

@@ -1,4 +1,4 @@
-﻿// filepath: middle_pid.c
+// filepath: middle_pid.c
 // 中层 PID 速度控制器实现
 
 #include "mw_pid.h"
@@ -145,6 +145,7 @@ void pid_reset(pid_controller_t* pid)
 
     pid->error = 0.0f;
     pid->error_prev = 0.0f;
+    pid->error_prev_prev = 0.0f;
     pid->error_sum = 0.0f;
     pid->output = 0.0f;
 }

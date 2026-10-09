@@ -42,15 +42,9 @@ static float encoder_yaw = 0.0f;
 #define Q_BIAS_Z  0.0001f    // 过程噪声 (陀螺仪零偏缓变)
 #define R_BIAS_Z  0.005f      // 测量噪声 (陀螺仪原始数据噪声)
 
-/* ---------- 快速平方根倒数 ---------- */
+/* ---------- 平方根倒数 (使用硬件 FPU 指令与高精度标准库) ---------- */
 static inline float inv_sqrt(float x) {
-    float halfx = 0.5f * x;
-    float y = x;
-    long i = *(long*)&y;
-    i = 0x5f3759df - (i >> 1);
-    y = *(float*)&i;
-    y = y * (1.5f - (halfx * y * y));
-    return y;
+    return 1.0f / sqrtf(x);
 }
 
 /* ---------- IMU 初始化与校准 ---------- */
