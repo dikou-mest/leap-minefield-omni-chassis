@@ -10,6 +10,7 @@
 #include "hal_gpio.h"
 #include "hal_motor.h"
 #include "hal_flash.h"
+#include "hal_protocol.h"
 #include "mw_attitude.h"
 #include "mw_interrupt.h"
 #include "mw_kinematics.h"

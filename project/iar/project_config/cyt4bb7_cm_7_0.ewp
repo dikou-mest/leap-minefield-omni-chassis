@@ -1197,6 +1197,12 @@
             <name>$PROJ_DIR$\..\..\code\hal_motor.h</name>
         </file>
         <file>
+            <name>$PROJ_DIR$\..\..\code\hal_protocol.c</name>
+        </file>
+        <file>
+            <name>$PROJ_DIR$\..\..\code\hal_protocol.h</name>
+        </file>
+        <file>
             <name>$PROJ_DIR$\..\..\code\mw_attitude.c</name>
         </file>
         <file>

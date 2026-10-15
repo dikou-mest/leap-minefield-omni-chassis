@@ -128,3 +128,33 @@
          占空比饱和期间内部值会无界增长，导致需要反向时"虚账"要还很久、回退迟钝)
 
 
+============================================================================================
+        10.9修改部分：(final分支：上下位机串口通信协议与方案C调度模型落地)
+        1.通信物理链路与波特率重构：
+          - 采用Debug串口(UART0: TX:P00_1, RX:P00_0)作为上下位机高速通信总线；
+          - 通信波特率由115200bps提升至921600bps，单字节耗时仅10.85μs，45字节整帧传输仅需0.49ms。
+        2.推流调度机制(方案C落地)：
+          - 启用独立硬件定时器PIT_CH2以50Hz(20ms周期)恒定速率触发自主推流；
+          - 中断嵌套优先级隔离：将PIT_CH2中断源重新路由至CPUIntIdx5_IRQn，NVIC优先级配置为最低7；
+          - 5ms核心运控中断(PIT_CH0, CPUIntIdx2_IRQn)配置为高优先级2；
+          - 达成0.49ms发送期间运控中断可随时硬件嵌套抢占，实现底盘零控制抖动与硬实时保障。
+        3.协议层模块化封装(hal_protocol.c / hal_protocol.h)：
+          - 严格对齐上位机Linux与电调通用帧规范：帧头0xAA 0x55，版本0x01，源地址NodeID=0x02(底盘)；
+          - 功能字MsgType=0x11(底盘遥测)，36字节有效载荷涵盖启动时间、系统状态、电池电压、故障位图、里程计坐标(X,Y)、航向角、正运动学线速度(Vx,Vy)、陀螺仪实测角速度(Omega)、三轮线速度及PWM占空比；
+          - 链路层集成CRC-16/CCITT-FALSE查表法(多项式0x1021，初始值0xFFFF，标准验证向量"123456789"->0x29B1)；
+          - 1字节紧凑对齐，小端字节序，整帧45字节。
+        4.数据流闭环与工程集成：
+          - mw_interrupt.c中补齐motion_state.current_omega = z_omega角速度状态写入；
+          - app_system.c在system_init()中自动完成hal_protocol_init()；
+          - cm7_0_isr.c中pit0_ch2_isr()挂接hal_protocol_send_telemetry()；
+          - IAR工程cyt4bb7_cm_7_0.ewp同步添加hal_protocol.c和hal_protocol.h编译节点；
+          - 协议文档同步维护至E:\linux\规划\CHASSIS_上下位机通信协议规范.md与工程内规范文档。
+        5.深度代码审计缺陷修复与总线加固：
+          - [P0-1 硬件时钟修复] zf_driver_uart.c小数分频寄存器修正：补齐-1ul(符合CYT4BB TRM硬件除数规范)，消除921600bps下-8.38%的时钟漂移，实际波特率达922,188bps(误差+0.06%)，彻底解决硬件帧错误；
+          - [P0-2 姿态数据流打通] mw_attitude.c角速度回写：attitude_update_quat_yaw_integrate_optimized补齐*z_omega赋值(-gz_corr)，彻底解决遥测帧内cur_omega角速度恒为0的问题；
+          - [P1-4&5 BLE状态机治理] hal_ble.c移除无门控printf，彻底杜绝ASCII调试字符对UART0二进制流的交叉污染；数据合法分支末尾补充ret=0、receive_flag=0复位，修复状态机死锁；
+          - [P2-6&7 驱动冗余与开关防护] app_system.c清理冗余uart_init(UART_1, 115200)冲突调用；在system_init()与cm7_0_isr.c中为通信推流补充#if PROTOCOL_ENABLE编译期开关保护。
+
+
+
+

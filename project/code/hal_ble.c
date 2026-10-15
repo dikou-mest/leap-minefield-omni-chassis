@@ -96,9 +96,10 @@ void hal_ble_rx_callback(void)
                             else if (fifo_get_data[5] == '0')
                                 motion_state.target_y = (float)((fifo_get_data[6] - '0') * 100 + (fifo_get_data[7] - '0') * 10 + (fifo_get_data[8] - '0'));
 
-                            // 打印接收到的数据
-                            printf("Received data from BLE: target_x = %.2f, target_y = %.2f\r\n",
-                                motion_state.target_x, motion_state.target_y);
+                            // 解析完成，复位接收缓冲区与状态标志
+                            ret = 0;
+                            receive_flag = 0;
+                            memset(fifo_get_data, 0, sizeof(fifo_get_data));
                         }
                         else {
                             // 如果数据不合法，清空缓冲区重新开始

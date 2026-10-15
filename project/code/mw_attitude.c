@@ -127,7 +127,7 @@ void IMU_ReInit(void)
  * 4. R_BIAS_Z 用于 KF 测量更新。
  *
  * @param imu    IMU 数据结构，包含加速度和陀螺仪原始值
- * @param z_omega   输出旋转角速度（本函数未使用，置0）
+ * @param z_omega   输出旋转角速度 (rad/s)
  * @param dt     采样周期 (s)
  * @return float 当前连续偏航角 (角度制)
  */
@@ -278,6 +278,9 @@ float attitude_update_quat_yaw_integrate_optimized(sensor_imu_t* imu, float* z_o
         }
     }
 
+    // 保存经零偏补偿与静止锁定后的当前偏航角速度 (rad/s，负号与车体顺时针偏航正方向对齐)
+    float measured_omega_z = -gz_corr;
+
     // 半角增量
     gx_corr *= 0.5f * dt;
     gy_corr *= 0.5f * dt;
@@ -366,6 +369,11 @@ float attitude_update_quat_yaw_integrate_optimized(sensor_imu_t* imu, float* z_o
         continuous_yaw += yaw_error * ENCODER_YAW_WEIGHT;
     }
 #endif
+
+    if (z_omega != NULL)
+    {
+        *z_omega = measured_omega_z;
+    }
 
     // 返回角度制偏航角
     return -continuous_yaw * (180.0f / M_PI);

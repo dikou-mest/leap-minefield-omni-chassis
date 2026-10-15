@@ -485,3 +485,47 @@
   `ENCODER_R_INDEX` 标注为“左轮编码器”，`ENCODER_L_INDEX` 标注为“右轮编码器”。
 【修复】
   校准中文注释，使其与实际硬件轮系物理命名严格对应。
+
+--------------------------------------------------------------------------------
+21. 上下位机串口通信协议模块与方案 C 调度模型落地 (final 分支)
+--------------------------------------------------------------------------------
+【文件位置】
+  libraries/zf_common/zf_common_debug.h:45
+  project/code/hal_protocol.h (新增)
+  project/code/hal_protocol.c (新增)
+  project/code/app_system.h:13, app_system.c:198
+  project/code/mw_interrupt.c:48
+  project/user/cm7_0_isr.c:39, 53-57
+  project/iar/project_config/cyt4bb7_cm_7_0.ewp:1200-1205
+  project/三轮全向底盘_上下位机通信协议规范.md (新增)
+  E:\linux\规划\CHASSIS_上下位机通信协议规范.md (新增)
+【需求与架构决策】
+  1. 通信总线采用板载 Debug 串口 (UART0)，波特率提升至 921600 bps (单帧 45 字节物理传输耗时仅 0.49 ms)。
+  2. 采用方案 C 调度架构：独立 PIT_CH2 定时器 20ms (50Hz) 恒定触发，将中断路由至 CPUIntIdx5_IRQn，NVIC 优先级配置为最低 7。
+  3. 核心运控 PIT_CH0 (CPUIntIdx2_IRQn, 优先级 2) 具备硬件抢占特权，在遥测发送过程中随时发生嵌套抢占，零抖动保障底盘硬实时闭环。
+  4. 报文格式严格对齐全网协议规范：帧头 0xAA 0x55、版本 0x01、NodeID=0x02、MsgType=0x11、CRC-16/CCITT-FALSE (0x29B1 验证向量)，单向自主遥测推流。
+【实现要点】
+  - `DEBUG_UART_BAUDRATE` 设为 921600；
+  - 编写查表法 CRC-16 与 45 字节报文序列化；
+  - 在 `PIT_CH0_Callback()` 中补充 `motion_state.current_omega = z_omega` 角速度写入；
+  - 在 `cm7_0_isr.c` 的 `pit0_ch2_isr()` 中挂接 `hal_protocol_send_telemetry()`；
+  - 在 `app_system.c` 的 `system_init()` 中调用 `hal_protocol_init()`；
+  - 同步更新 IAR 工程文件 `cyt4bb7_cm_7_0.ewp`。
+
+--------------------------------------------------------------------------------
+22. 串口通信协议与底层驱动审计缺陷修复 (final 分支)
+--------------------------------------------------------------------------------
+【修复内容】
+  1. [P0-1 硬件时钟精度修复] libraries/zf_driver/zf_driver_uart.c:383, 446
+     逐飞库 24.5 位小数分频器配置时将 divSetting_fp5 整数部分漏减 1ul，导致 921600bps 产生 -8.38% 严重时钟漂移 (实际仅 844,327bps) 并引发 Framing Error。已按 CYT4BB 硬件 TRM 与官方 SDK 规范补充 -1ul，实际波特率校准为 922,188bps (误差 +0.06%)。
+  2. [P0-2 姿态数据流打通] project/code/mw_attitude.c:130, 281, 373
+     attitude_update_quat_yaw_integrate_optimized 内部原未对 *z_omega 赋值，导致遥测帧 cur_omega 恒为 0。现补充回写经滤波与静止锁定的实测 Z 轴角速度 -gz_corr (rad/s)。
+  3. [P1-4&5 BLE 数据流纯净化与状态机复位] project/code/hal_ble.c:99-103
+     删除接收合法数据时未受门控的 printf，杜绝 ASCII 字符注入 UART0 导致上位机 CRC 报错；在合法数据分支末尾补充 ret=0, receive_flag=0 与缓冲区清零，避免解析死锁。
+  4. [P2-6 蓝牙串口配置清理] project/code/app_system.c:128
+     删除 system_init() 中冗余且与 hal_ble_init() 冲突的 uart_init(UART_1, 115200...) 调用。
+  5. [P2-7 协议编译期开关生效] project/code/app_system.c:196, project/user/cm7_0_isr.c:55
+     在 system_init() 和 pit0_ch2_isr() 中为通信推流调用增加 #if PROTOCOL_ENABLE 宏防护。
+  6. [设计决策确认] 航向角 cur_yaw 遵循底盘闭环角度 PID，维持连续偏航角发送，用户确认无需截断。
+
+

@@ -1,4 +1,4 @@
-﻿/*********************************************************************************************************************
+/*********************************************************************************************************************
  * CYT4BB Opensourec Library 即（ CYT4BB 开源库）是一个基于官方 SDK 接口的第三方开源库
  * Copyright (c) 2022 SEEKFREE 逐飞科技
  *
@@ -36,6 +36,8 @@
 
 #include "zf_common_headfile.h"
 #include "mw_interrupt.h"
+#include "app_config.h"
+#include "hal_protocol.h"
 
  // **************************** PIT中断函数 ****************************
 void pit0_ch0_isr() // 定时器通道 0 周期中断服务函数
@@ -49,9 +51,12 @@ void pit0_ch1_isr() // 定时器通道 1 周期中断服务函数
     pit_isr_flag_clear(PIT_CH1);
 }
 
-void pit0_ch2_isr() // 定时器通道 2 周期中断服务函数
+void pit0_ch2_isr() // 定时器通道 2 周期中断服务函数 (20ms 遥测通信推流中断)
 {
     pit_isr_flag_clear(PIT_CH2);
+#if PROTOCOL_ENABLE
+    hal_protocol_send_telemetry();
+#endif
 }
 
 void pit0_ch10_isr() // 定时器通道 10 周期中断服务函数

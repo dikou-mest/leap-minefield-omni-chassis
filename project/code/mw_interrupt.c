@@ -45,6 +45,7 @@ void PIT_CH0_Callback(void)
         };
         float z_omega = 0;
         motion_state.current_angle = attitude_update_quat_yaw_integrate_optimized(&imu_value, &z_omega, PIT_TIMER / 1000.000);
+        motion_state.current_omega = z_omega;
 
         if (DEBUG_FLAG)
             printf("z_angle_get:%.2f \r\n", motion_state.current_angle);

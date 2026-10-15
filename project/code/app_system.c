@@ -125,8 +125,7 @@ void system_init(void)
     hal_adc_init(); // ADC 初始化 (电压检测)
     if (DEBUG_FLAG)
         printf("ADC init OK!\r\n");
-    uart_init(UART_1, 115200, UART1_TX_P04_1, UART1_RX_P04_0); // UART 初始化 (调试输出)
-    hal_ble_init(); // BLE 模块初始化
+    hal_ble_init(); // BLE 模块初始化 (内部已配置 UART_1)
     if (DEBUG_FLAG)
         printf("BLE init OK!\r\n");
     if (DISPLAY_FLAG)
@@ -195,6 +194,11 @@ void system_init(void)
     pit_ms_init(PIT_CH18, 1); // can延迟响应定时中断(系统状态更新中断)
     if (DEBUG_FLAG)
         printf("PIT RESPONSE_DELAY_MS init OK!\r\n");
+#if PROTOCOL_ENABLE
+    hal_protocol_init(); // 20ms 遥测通信推流中断初始化 (方案C: 921600bps, 最低中断优先级)
+    if (DEBUG_FLAG)
+        printf("Protocol 20ms PIT init OK!\r\n");
+#endif
     // ===== 启动画面 =====
     if (DISPLAY_FLAG)
     {
