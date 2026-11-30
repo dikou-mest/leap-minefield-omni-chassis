@@ -20,7 +20,7 @@ void PIT_CH0_Callback(void)
         key_state1 = key_get_state(KEY_1);
         key_state2 = key_get_state(KEY_2);
         key_state3 = key_get_state(KEY_3);
-        if (DEBUG_FLAG)
+        if (DEBUG_FLAG && !PROTOCOL_UART_BINARY_EN)
             printf("key1:%d,key2:%d,key3:%d\r\n", key_state1, key_state2, key_state3);
 
 
@@ -47,11 +47,11 @@ void PIT_CH0_Callback(void)
         motion_state.current_angle = attitude_update_quat_yaw_integrate_optimized(&imu_value, &z_omega, PIT_TIMER / 1000.000);
         motion_state.current_omega = z_omega;
 
-        if (DEBUG_FLAG)
+        if (DEBUG_FLAG && !PROTOCOL_UART_BINARY_EN)
             printf("z_angle_get:%.2f \r\n", motion_state.current_angle);
 
 
-        if (DEBUG_FLAG)
+        if (DEBUG_FLAG && !PROTOCOL_UART_BINARY_EN)
             printf("wheel_spd_l: %f,wheel_spd_r: %f,wheel_spd_b: %f\r\n", motion_state.wheel_spd_l, motion_state.wheel_spd_r, motion_state.wheel_spd_b);
         //========================================================原始数据获取========================================================//
 
@@ -66,7 +66,7 @@ void PIT_CH0_Callback(void)
             mw_motion_inertial_navigation(); // 在can未接收到数据，进行惯导跑圈进行处理
         }
 
-        if (DEBUG_FLAG)
+        if (DEBUG_FLAG && !PROTOCOL_UART_BINARY_EN)
             printf("PIT_CH0_Callback\r\n");
 
         //==========================速度环15ms进行一次计算==========================//
@@ -149,10 +149,20 @@ void PIT_CH0_Callback(void)
         float ff_r = K_FEEDFORWARD * target_spd_r;
         float ff_b = K_FEEDFORWARD * target_spd_b;
 
-        // 4. 下发电机驱动（移除多余的外层裸开环硬推）
-        hal_motor_set_duty_left((int32)(motion_state.motor_duty_l + ff_l));
-        hal_motor_set_duty_right((int32)(motion_state.motor_duty_r + ff_r));
-        hal_motor_set_duty_back((int32)(motion_state.motor_duty_b + ff_b));
+        // 4. 下发电机驱动并同步记录含前馈与限幅后的真实占空比 (供遥测准确上报)
+        int32 raw_pwm_l = motion_state.motor_duty_l + (int32)ff_l;
+        int32 raw_pwm_r = motion_state.motor_duty_r + (int32)ff_r;
+        int32 raw_pwm_b = motion_state.motor_duty_b + (int32)ff_b;
+        int32 pwm_l = func_limit(raw_pwm_l, 10000);
+        int32 pwm_r = func_limit(raw_pwm_r, 10000);
+        int32 pwm_b = func_limit(raw_pwm_b, 10000);
+        motion_state.actual_pwm_l = pwm_l;
+        motion_state.actual_pwm_r = pwm_r;
+        motion_state.actual_pwm_b = pwm_b;
+
+        hal_motor_set_duty_left(pwm_l);
+        hal_motor_set_duty_right(pwm_r);
+        hal_motor_set_duty_back(pwm_b);
 
         if (DEBUG_FLAG)
         {

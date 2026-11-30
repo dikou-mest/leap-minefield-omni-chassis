@@ -245,14 +245,20 @@ void gpio_23_exti_isr() // 外部 GPIO_23 中断服务函数
 //  **************************** DMA中断函数 ****************************
 
 // **************************** 串口中断函数 ****************************
-// 串口0默认作为调试串口
+// 串口0默认作为调试串口 / UART0 协议串口
 void uart0_isr(void)
 {
     if (Cy_SCB_GetRxInterruptMask(get_scb_module(UART_0)) & CY_SCB_UART_RX_NOT_EMPTY) // 串口0接收中断
     {
         Cy_SCB_ClearRxInterrupt(get_scb_module(UART_0), CY_SCB_UART_RX_NOT_EMPTY); // 清除接收中断标志位
 
-#if DEBUG_UART_USE_INTERRUPT       // 如果开启 debug 串口中断
+#if PROTOCOL_UART_BINARY_EN
+        uint8 rx_byte = 0u;
+        while (uart_query_byte(UART_0, &rx_byte))
+        {
+            hal_protocol_uart_rx_push(rx_byte);
+        }
+#elif DEBUG_UART_USE_INTERRUPT       // 如果开启 debug 串口中断
         debug_interrupr_handler(); // 调用 debug 串口接收处理函数 数据会被 debug 环形缓冲区读取
 #endif                             // 如果修改了 DEBUG_UART_INDEX 那这段代码需要放到对应的串口中断去
     }

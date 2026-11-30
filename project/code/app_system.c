@@ -114,37 +114,40 @@ void system_init(void)
     timer_init(TC_TIME2_CH0, TIMER_US);
     timer_start(TC_TIME2_CH0);
     timer_clear(TC_TIME2_CH0);
-    if (DEBUG_FLAG)
+    if (DEBUG_FLAG && !PROTOCOL_UART_BINARY_EN)
         printf("Timer init OK!\r\n");
     //  ===== 初始化系统状态 =====
     system_set_state(SYS_STATE_INIT);
     g_sys_status.tick = timer_get(TC_TIME2_CH0);
-    if (DEBUG_FLAG)
+    g_sys_status.estop_latched = 0u;
+    g_sys_status.imu_fault = 0u;
+    g_sys_status.last_cmd_seq = 0u;
+    if (DEBUG_FLAG && !PROTOCOL_UART_BINARY_EN)
         printf("timer:%d\r\n", g_sys_status.tick);
     // ===== 硬件初始化 =====
     hal_adc_init(); // ADC 初始化 (电压检测)
-    if (DEBUG_FLAG)
+    if (DEBUG_FLAG && !PROTOCOL_UART_BINARY_EN)
         printf("ADC init OK!\r\n");
     hal_ble_init(); // BLE 模块初始化 (内部已配置 UART_1)
-    if (DEBUG_FLAG)
+    if (DEBUG_FLAG && !PROTOCOL_UART_BINARY_EN)
         printf("BLE init OK!\r\n");
     if (DISPLAY_FLAG)
     {
         hal_display_init(); // IPS200 显示屏初始化
-        if (DEBUG_FLAG)
+        if (DEBUG_FLAG && !PROTOCOL_UART_BINARY_EN)
             printf("Display init OK!\r\n");
     }
     hal_encoder_init(); // 编码器初始化 (三轮速度反馈)
-    if (DEBUG_FLAG)
+    if (DEBUG_FLAG && !PROTOCOL_UART_BINARY_EN)
         printf("Encoder init OK!\r\n");
     hal_gpio_init(5); // GPIO 初始化 (LED, 蜂鸣器, 按键等)
-    if (DEBUG_FLAG)
+    if (DEBUG_FLAG && !PROTOCOL_UART_BINARY_EN)
         printf("GPIO init OK!\r\n");
     hal_motor_init(); // 电机 PWM 初始化
-    if (DEBUG_FLAG)
+    if (DEBUG_FLAG && !PROTOCOL_UART_BINARY_EN)
         printf("Motor init OK!\r\n");
     hal_flash_init();
-    if (DEBUG_FLAG)
+    if (DEBUG_FLAG && !PROTOCOL_UART_BINARY_EN)
         printf("flash init OK!\r\n");
 
     system_set_state(SYS_STATE_STOP);
@@ -153,16 +156,16 @@ void system_init(void)
         hal_read_data_from_flash();
 
     uint8 ret = hal_can_init(); // 重新初始化 CAN，确保通信正常
-    if (DEBUG_FLAG && ret == 0)
+    if (DEBUG_FLAG && !PROTOCOL_UART_BINARY_EN && ret == 0)
         printf("CAN init OK!\r\n");
     // ===== 中间层初始化 =====
     mw_motion_init(); // 运动控制模块初始化 (包括 PID、运动学)
     motion_state.max_speed = WHEEL_MAX_SPEED;
-    if (DEBUG_FLAG)
+    if (DEBUG_FLAG && !PROTOCOL_UART_BINARY_EN)
         printf("Motion init OK!\r\n");
-    IMU_Init(); // IMU 初始化 (姿态估计)
-    if (DEBUG_FLAG)
-        printf("IMU init OK!\r\n");
+    g_sys_status.imu_fault = (IMU_Init() != 0) ? 1u : 0u; // IMU 初始化 (姿态估计)
+    if (DEBUG_FLAG && !PROTOCOL_UART_BINARY_EN)
+        printf(g_sys_status.imu_fault ? "IMU init failed!\r\n" : "IMU init OK!\r\n");
     IMU_Check(); // IMU 校准
     system_delay_ms(1000);  // 稳定延时
 
@@ -189,14 +192,15 @@ void system_init(void)
     // IMU_ReInit();
     // ===== pit中断初始化 =====
     pit_ms_init(PIT_CH0, PIT_TIMER); // 5ms定时中断(pid控制中断)
-    if (DEBUG_FLAG)
+    if (DEBUG_FLAG && !PROTOCOL_UART_BINARY_EN)
         printf("PIT 5ms init OK!\r\n");
     pit_ms_init(PIT_CH18, 1); // can延迟响应定时中断(系统状态更新中断)
-    if (DEBUG_FLAG)
+    if (DEBUG_FLAG && !PROTOCOL_UART_BINARY_EN)
         printf("PIT RESPONSE_DELAY_MS init OK!\r\n");
+    interrupt_set_priority(CPUIntIdx2_IRQn, 2); // 显式确保运控/响应 PIT 处于高优先级 2，不依赖协议编译宏
 #if PROTOCOL_ENABLE
-    hal_protocol_init(); // 20ms 遥测通信推流中断初始化 (方案C: 921600bps, 最低中断优先级)
-    if (DEBUG_FLAG)
+    hal_protocol_init(); // 20ms 遥测与协议通信初始化 (方案C: 最低中断优先级 7)
+    if (DEBUG_FLAG && !PROTOCOL_UART_BINARY_EN)
         printf("Protocol 20ms PIT init OK!\r\n");
 #endif
     // ===== 启动画面 =====
@@ -254,7 +258,7 @@ void system_update(void)
     // 局部变量定义区域
     // 局部变量定义区域
 
-    if (DEBUG_FLAG)
+    if (DEBUG_FLAG && !PROTOCOL_UART_BINARY_EN)
     {
         printf("system_timer:%.3fs\r\n", g_sys_status.tick * 1.000 / (1000 * 1000));
         switch (system_get_state())
@@ -277,33 +281,34 @@ void system_update(void)
 
     // 电压检测
     g_sys_status.battery_voltag = hal_adc_read_voltage_raw();
-    if (DEBUG_FLAG)
+    if (DEBUG_FLAG && !PROTOCOL_UART_BINARY_EN)
         printf("ADC Voltage Raw: %.2f\r\n", g_sys_status.battery_voltag);
     if (g_sys_status.battery_voltag < BATTERY_VOLTAG_MIN)
         system_set_state(SYS_STATE_ERROR);
 
-    // can通信,将值赋给motion_state.target_x等
-    // 使用hal_can_receive_motion_cmd();函数
-    // uint8 ret = hal_can_receive_motion_cmd(); // 直接将can数据的运动数据赋值到motion_state中，实时刷新(具体实现见can接收中断回调函数)
-    // if (ret)
-    // {
-    //     printf("CAN Receive: %f ,%f\n", motion_state.target_x, motion_state.target_y);
-    //     g_sys_status.can_receive_last_tick = g_sys_status.tick;
-    // }
-
-    // 使用hal_can_receive(&frame);函数
-
+#if PROTOCOL_CAN_BINARY_EN
+    // CAN0 AA55 二进制分片协议: 排空字节流并处理 0x05 急停 / 回送 0x02 ACK
+    hal_protocol_poll_rx();
+#else
+#if PROTOCOL_UART_BINARY_EN
+    // UART0 AA55 二进制协议: 排空串口接收 FIFO 并处理 0x05 急停 / 回送 0x02 ACK
+    hal_protocol_poll_rx();
+#endif
     can_frame_t frame = { 0 };
-    uint8 ret = hal_can_receive(&frame); // 直接将can数据的运动数据赋值到motion_state中，实时刷新(具体实现见can接收中断回调函数)
-    if (ret)
+    while (hal_can_receive(&frame) == 1) // 排空旧版 ASCII CAN 指令队列
     {
         g_sys_status.init_ready = false; // 接收到can数据后，重新初始化惯导定点
-        printf("CAN Receive: %f ,%f\n", motion_state.target_x, motion_state.target_y);
+        if (DEBUG_FLAG && !PROTOCOL_UART_BINARY_EN)
+            printf("CAN Receive: %f ,%f\n", motion_state.target_x, motion_state.target_y);
         g_sys_status.can_receive_last_tick = g_sys_status.tick;
     }
+#endif
+
+#if BLE_DEBUG_TX_ENABLE
     char text[64] = { 0 };
     snprintf(text, sizeof(text), "rec_x:%.1f,rec_y:%.1f", motion_state.target_x, motion_state.target_y);
     uart_write_string(UART_1, text);
+#endif
     // // 蓝牙通信,将值赋给motion_state.target_x等(调试专用)
     // if (hal_ble_rx_interrupt_flag)
     // {
@@ -319,7 +324,7 @@ void system_update(void)
     key2_state = key_get_state(KEY_2);
     if (key2_state == KEY_LONG_PRESS && key2_last_state != KEY_LONG_PRESS)
     {
-        g_sys_status.screen_mode = (g_sys_status.screen_mode + 1) % 3;
+        g_sys_status.screen_mode = (screen_mode_t)((g_sys_status.screen_mode + 1) % 3);
         tft180_clear();
     }
     key2_last_state = key2_state;
@@ -335,14 +340,14 @@ void system_update(void)
     // 蜂鸣器(切换状态响1s，error状态持续响)
     if (BEE_FALG)
     {
-        if (g_sys_status.tick - g_sys_status.buzzer_last_tick >= 1000 * 1000 && g_sys_status.state != SYS_STATE_ERROR)
+        if (((g_sys_status.tick - g_sys_status.buzzer_last_tick) & 0x1FFFFFFFUL) >= 1000 * 1000 && g_sys_status.state != SYS_STATE_ERROR)
             hal_buzzer_set(1);
         else
             hal_buzzer_set(0);
     }
 
     // 超过1.5s未接收到can通信,减速处理(如果双摄使用非数据融合,那么可以将这个时间调整长一些,否则需要及时停下等待车及灯在同一摄)
-    if (g_sys_status.tick - g_sys_status.can_receive_last_tick >= CAN_CMD_TIMEOUT * 1000 * 1000)
+    if (((g_sys_status.tick - g_sys_status.can_receive_last_tick) & 0x1FFFFFFFUL) >= (uint32)(CAN_CMD_TIMEOUT * 1000 * 1000))
     {
         motion_state.can_receive = 0;
         motion_state.target_x = motion_state.target_y = 0;
@@ -359,7 +364,7 @@ void system_update(void)
         for (uint8 i = 0; i < 3; i++)
             hal_led_set(i, 0);
         key1_state = key_get_state(KEY_1);
-        if (key1_state == KEY_LONG_PRESS && key1_last_state != KEY_LONG_PRESS)
+        if (!g_sys_status.estop_latched && key1_state == KEY_LONG_PRESS && key1_last_state != KEY_LONG_PRESS)
         {
             system_set_state(SYS_STATE_RUNNING);
             // IMU_ReInit();
@@ -368,6 +373,9 @@ void system_update(void)
             motion_state.motor_duty_r = 0;
             motion_state.motor_duty_l = 0;
             motion_state.motor_duty_b = 0;
+            motion_state.actual_pwm_r = 0;
+            motion_state.actual_pwm_l = 0;
+            motion_state.actual_pwm_b = 0;
         }
         key1_last_state = key1_state;
         mw_motion_emergency_stop();
@@ -440,7 +448,7 @@ void system_set_state(sys_state_t new_state)
     if (g_sys_status.state == new_state)
         return;
 
-    if (DEBUG_FLAG)
+    if (DEBUG_FLAG && !PROTOCOL_UART_BINARY_EN)
         printf("System state transition: %d -> %d\r\n", g_sys_status.state, new_state);
     if (DISPLAY_FLAG)
     {

@@ -39,6 +39,11 @@ typedef struct
     uint32_t flash_read_flag; // 是否从flash读取参数(0:不读,1:读)
     uint8 screen_show;        // 是否显示spi屏幕(0:显示,1:不显示)
     bool init_ready;         // 在惯导定点时进行初始化标志位(0:未初始化,1:已初始化)，can接收则置false
+
+    // 上下位机通信与安全状态标志
+    volatile uint8 estop_latched;   // 0x05 软件急停锁存标志 (0:未锁存, 1:已锁存, 仅 0x05(0x00) 可清)
+    volatile uint8 imu_fault;       // IMU 初始化/通信故障标志 (0:正常, 1:异常)
+    volatile uint8 last_cmd_seq;    // 最新成功执行的下行命令帧 SeqNum (诊断字段)
 } system_status_t;
 
 // ================================ 运动控制状态结构体 ================================
@@ -85,6 +90,11 @@ typedef struct
     int32 motor_duty_l; // 左轮 PWM 占空比
     int32 motor_duty_r; // 右轮 PWM 占空比
     int32 motor_duty_b; // 后轮 PWM 占空比
+
+    // 三轮实际下发 PWM 占空比 (含前馈并限幅至 -10000~10000, 用于遥测上报)
+    int32 actual_pwm_l; // 左轮实际下发 PWM
+    int32 actual_pwm_r; // 右轮实际下发 PWM
+    int32 actual_pwm_b; // 后轮实际下发 PWM
 
     // 运行状态
     uint8 can_receive; // 是否在运动

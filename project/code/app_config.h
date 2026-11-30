@@ -121,8 +121,18 @@
 // ============================= 调试信息相关宏定义 =============================
 
 // ============================= 上下位机通信协议配置 (方案 C) =============================
-#define PROTOCOL_ENABLE              1 // 是否启用上下位机串口通信协议
-#define PROTOCOL_BAUDRATE            921600 // 通信波特率 921600 bps (单帧45字节耗时0.49ms)
+#define PROTOCOL_ENABLE              1      // 是否启用上下位机通信协议
+#define PROTOCOL_TRANSPORT_CAN       1      // 物理承载: CAN0 (0x100/0x101 @ 500kbps, 8B零元数据分片, 对接 real_gateway)
+#define PROTOCOL_TRANSPORT_UART      2      // 物理承载: UART0 (P00_1/P00_0 @ 921600bps, 对接串口直连规范)
+#define PROTOCOL_TRANSPORT_MODE      PROTOCOL_TRANSPORT_CAN // 默认使用 CAN0 分片接入网关
+#define PROTOCOL_BAUDRATE            921600 // UART0 模式下通信波特率 921600 bps (单帧45字节耗时0.49ms)
+#define PROTOCOL_CAN_LEGACY_ASCII    0      // 0: CAN0 仅走 AA55 二进制分片(默认); 1: 切回旧版 8 字节 ASCII 运动指令
+#define PROTOCOL_YAW_NORMALIZE_180   1      // 1: 遥测 cur_yaw 归一到 [-1800, 1800](±180.0°); 0: 连续多圈输出
+#define BLE_DEBUG_TX_ENABLE          0      // 0: 关闭主循环每拍向 UART_1(9600bps) 阻塞发送字符串; 1: 开启
+#define DISPLAY_REFRESH_MS           100    // TFT 屏幕刷新周期 (ms), 避免全量刷屏阻塞协议 ACK 响应
+
+#define PROTOCOL_CAN_BINARY_EN       (PROTOCOL_ENABLE && (PROTOCOL_TRANSPORT_MODE == PROTOCOL_TRANSPORT_CAN) && (!PROTOCOL_CAN_LEGACY_ASCII))
+#define PROTOCOL_UART_BINARY_EN      (PROTOCOL_ENABLE && (PROTOCOL_TRANSPORT_MODE == PROTOCOL_TRANSPORT_UART))
 // ============================= 上下位机通信协议配置 (方案 C) =============================
 
 // ============================= 陀螺仪算法相关宏定义 =============================

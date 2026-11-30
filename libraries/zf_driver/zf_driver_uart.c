@@ -450,7 +450,7 @@ void uart_init (uart_index_enum uart_n, uint32 baud, uart_tx_pin_enum tx_pin, ua
     uart_irq_cfg.sysIntSrc = uart_pin_config.uart_irqn;
     uart_irq_cfg.intIdx    = UART_USE_ISR;
     uart_irq_cfg.isEnabled = true;
-    interrupt_init(&uart_irq_cfg, uart_isr_func[uart_n], 7);
+    interrupt_init(&uart_irq_cfg, uart_isr_func[uart_n], 5);
     
     uart_rx_interrupt(uart_n, 0);
     uart_tx_interrupt(uart_n, 0);

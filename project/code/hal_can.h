@@ -43,6 +43,18 @@ uint32_t hal_can_get_error(void);
 // CAN 清除接收缓冲区
 void hal_can_clear_rx_buffer(void);
 
+// CAN 按 8 字节零元数据分片发送连续字节流 (用于 AA55 协议帧)
+// 参数:
+//   - id: 发送使用的 11 位标准 CAN ID (如 CAN_MSG_ID_CALLBACK_CMD)
+//   - data: 待发送完整协议帧字节流
+//   - len: 总字节数 (<= 64, 最多 8 个 CAN 分片)
+// 返回: 0 成功，-1 参数非法或 TX 槽位不足
+int32_t hal_can_send_stream(uint32_t id, const uint8_t *data, uint32_t len);
+
+// CAN 从字节流 FIFO 读取接收到的分片载荷 (非阻塞)
+// 返回: 实际读取字节数
+uint32_t hal_can_read_stream(uint8_t *out_buf, uint32_t max_len);
+
 // 测量HFCLK2频率的函数，单位Hz，can总线频率一般即为HFCLK2的频率
 uint32_t Check_CLK_HF2(void);
 

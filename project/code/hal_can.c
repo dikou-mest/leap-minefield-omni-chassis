@@ -8,22 +8,25 @@ TXBC=0x00082098
 #include "hal_can.h"
 
 // ================================ CAN 接收缓冲区 ================================
-#define CAN_RX_BUFFER_SIZE 16
+#define CAN_RX_BUFFER_SIZE      32
+#define CAN_RX_STREAM_FIFO_SIZE 512
 
 static can_frame_t can_rx_buffer[CAN_RX_BUFFER_SIZE];
 static volatile uint16_t can_rx_head = 0;    // 写指针
 static volatile uint16_t can_rx_tail = 0;    // 读指针
 static volatile uint32_t can_error_flag = 0; // 错误标志
 
+static uint8 can_rx_stream_buf[CAN_RX_STREAM_FIFO_SIZE];
+static fifo_struct can_rx_stream_fifo;
+
 void can0_ch1_isr(void);                    // CAN0 接收中断服务函数声明
 void (*can_isr_func[1])() = { can0_ch1_isr }; // 定义函数指针，用于注册接收回调
 
-// ================ CAN 固定过滤器 (项目用到的两个 ID) =================
-// 用于过滤其余消息，只接收与自己id匹配的消息，存入Rx 缓冲区 0，减少 CPU 负担
+// ================ CAN 固定过滤器 (只接收下发给底盘的 0x100) =================
+// 使用 Rx FIFO 0 承接分片突发包，避免单槽 Dedicated Rx Buffer 溢出丢片
 static const cy_stc_id_filter_t hal_can_std_filters[] =
 {
-    CANFD_CONFIG_STD_ID_FILTER_CLASSIC_RXBUFF(CAN_MSG_ID_MOTION_CMD, 0),
-    CANFD_CONFIG_STD_ID_FILTER_CLASSIC_RXBUFF(CAN_MSG_ID_CALLBACK_CMD, 0),
+    CANFD_CONFIG_STD_ID_FILTER_CLASSIC(CAN_MSG_ID_MOTION_CMD, 0x7FFu, CY_CANFD_ID_FILTER_ELEMNT_CONFIG_STORE_RXFIFO0),
 };
 
 // 前向声明: 驱动回调
@@ -168,18 +171,30 @@ int32_t hal_can_init(void)
     cfg.bitrate.timeSegment2 = 2u;  // TSEG2
     cfg.bitrate.syncJumpWidth = 1u; // SJW
 
+    // 初始化软件接收字节流 FIFO (先于 CAN 中断使能)
+    can_rx_head = 0;
+    can_rx_tail = 0;
+    can_error_flag = 0;
+    fifo_init(&can_rx_stream_fifo, FIFO_DATA_8BIT, can_rx_stream_buf, CAN_RX_STREAM_FIFO_SIZE);
+
     // Tx/Rx 缓冲区配置
-    cfg.noOfTxBuffers = 8u; // 8 个发送缓冲区(用于can帧缓存区域)
-    cfg.noOfRxBuffers = 4u; // 4 个接收缓冲区(使用fifo接收->can0_ch1_isr)
+    cfg.noOfTxBuffers = 8u; // 8 个发送缓冲区(按 0->7 升序仲裁，保证分片严格保序)
+    cfg.noOfRxBuffers = 4u; // 保留 4 个 Dedicated Rx 槽位
     cfg.txBufferDataSize = CY_CANFD_BUFFER_DATA_SIZE_8;
     cfg.rxBufferDataSize = CY_CANFD_BUFFER_DATA_SIZE_8;
 
-    // Rx FIFO 配置(禁用fifo0/1)
+    // 开启 Rx FIFO 0 (16 槽位阻塞模式) 防止主机分片突发覆盖
     cfg.rxFifo0DataSize = CY_CANFD_BUFFER_DATA_SIZE_8;
-    cfg.rxFifo0Config.numberOfFifoElements = 0;
+    cfg.rxFifo0Config.mode = CY_CANFD_FIFO_MODE_BLOCKING;
+    cfg.rxFifo0Config.watermark = 0u;
+    cfg.rxFifo0Config.numberOfFifoElements = 16u;
+    cfg.rxFifo0Config.topPointerLogicEnabled = false;
 
     cfg.rxFifo1DataSize = CY_CANFD_BUFFER_DATA_SIZE_8;
+    cfg.rxFifo1Config.mode = CY_CANFD_FIFO_MODE_BLOCKING;
+    cfg.rxFifo1Config.watermark = 0u;
     cfg.rxFifo1Config.numberOfFifoElements = 0u;
+    cfg.rxFifo1Config.topPointerLogicEnabled = false;
 
     // -------------------- 过滤器配置 --------------------
     cfg.sidFilterConfig.numberOfSIDFilters = sizeof(hal_can_std_filters) / sizeof(hal_can_std_filters[0]); // 过滤器数量为2
@@ -212,24 +227,35 @@ int32_t hal_can_init(void)
     return 0;
 }
 
+static uint8_t hal_can_find_tx_start_slot(uint32_t needed_frames)
+{
+    // Bosch M_TTCAN 对同 ID Dedicated TX Buffers 按索引 0->7 升序仲裁发送:
+    // 必须排在当前最高 pending 槽位之后，避免跨 7->0 回绕导致分片乱序。
+    int32_t highest_pending = -1;
+    for (uint8_t idx = 0u; idx < 8u; idx++)
+    {
+        cy_en_canfd_tx_buffer_status_t st = Cy_CANFD_GetTxBufferStatus(CAN_PORT, idx);
+        if (st == CY_CANFD_TX_BUFFER_PENDING || st == CY_CANFD_TX_BUFFER_CANCEL_REQUESTED)
+        {
+            highest_pending = (int32_t)idx;
+        }
+    }
+
+    uint32_t start_buf = (uint32_t)(highest_pending + 1);
+    if (start_buf + needed_frames > 8u)
+    {
+        return 0xFFu;
+    }
+    return (uint8_t)start_buf;
+}
+
 // ================================ CAN 发送 ================================
 int32_t hal_can_send(can_frame_t* frame)
 {
-    static uint8 buf = 0;
     cy_en_canfd_status_t status;
     cy_stc_canfd_msg_t txMsg;
 
-    if (frame == NULL)
-    {
-        return -1;
-    }
-
-    if (frame->id > 0x7FFu)
-    {
-        return -1;
-    }
-
-    if (frame->dlc > 8)
+    if (frame == NULL || frame->id > 0x7FFu || frame->dlc > 8u)
     {
         return -1;
     }
@@ -241,47 +267,86 @@ int32_t hal_can_send(can_frame_t* frame)
     txMsg.dataConfig.dataLengthCode = frame->dlc;
     memcpy((uint8_t*)txMsg.dataConfig.data, frame->data, frame->dlc);
 
-    // 获取正确的缓冲区地址
-    uint32_t* tx_buf = Cy_CANFD_CalcTxBufAdrs(CAN_PORT, buf);
-    if (CAN_DEBUG)
+    uint32 primask = interrupt_global_disable();
+    uint8_t slot = hal_can_find_tx_start_slot(1u);
+    if (slot == 0xFFu)
     {
-        printf("Buffer address: 0x%08lX\n", (uint32_t)tx_buf); // 当前缓存区地址位置
-        printf("Before: Data0=0x%08lX, Data1=0x%08lX\n", ((uint32_t*)tx_buf)[2], ((uint32_t*)tx_buf)[3]);
-    }
-    // 使用 SDK 函数写入并发送
-    status = Cy_CANFD_UpdateAndTransmitMsgBuffer(CAN_PORT, buf, &txMsg);
-
-    // 立即读取验证
-    if (CAN_DEBUG)
-        printf("After: Data0=0x%08lX, Data1=0x%08lX\n", ((uint32_t*)tx_buf)[2], ((uint32_t*)tx_buf)[3]);
-    buf = (buf + 1) % 8; // tx为8缓存区(0-7)
-    /*
-    tx缓存区格式:
-    ((uint32_t *)tx_buf)[0] = T0 寄存器 (包含 ID、RTR、XTD 等)
-    ((uint32_t *)tx_buf)[1] = T1 寄存器 (包含 DLC、BRS、FDF 等)
-    ((uint32_t *)tx_buf)[2] = 数据 word 0 (data[0-3])
-    ((uint32_t *)tx_buf)[3] = 数据 word 1 (data[4-7])
-    ((uint32_t *)tx_buf)[4] ~ [7] = 保留 (8 字节模式下不使用)
-    */
-
-    // 检查 TXBRP 是否被设置
-    uint32_t txbrp_after = CAN_PORT->M_TTCAN.unTXBRP.u32Register;
-    if (CAN_DEBUG)
-        printf("TXBRP after: 0x%08lX\n", txbrp_after); // txbrp_after置1表示等待发送即写入成功,置0则表示空闲,即写入失败
-
-    if (status == CY_CANFD_SUCCESS && (txbrp_after != 0))
-    {
-        if (CAN_DEBUG)
-            printf("Buffer %d TX request successful!\n", buf);
-        return 0;
-    }
-    else
-    {
-        if (CAN_DEBUG)
-            printf("Buffer %d TX request FAILED! (status=%d, TXBRP bit=%lu)\n",
-                buf, status, (txbrp_after >> 0) & 1UL); // state为0则为发送成功
+        interrupt_global_enable(primask);
         return -1;
     }
+
+    status = Cy_CANFD_UpdateAndTransmitMsgBuffer(CAN_PORT, slot, &txMsg);
+    interrupt_global_enable(primask);
+
+    return (status == CY_CANFD_SUCCESS) ? 0 : -1;
+}
+
+int32_t hal_can_send_stream(uint32_t id, const uint8_t *data, uint32_t len)
+{
+    if (data == NULL || len == 0u || id > 0x7FFu)
+    {
+        return -1;
+    }
+
+    uint32_t needed_frames = (len + 7u) / 8u;
+    if (needed_frames > 8u)
+    {
+        return -1;
+    }
+
+    uint32 primask = interrupt_global_disable();
+    uint8_t start_slot = hal_can_find_tx_start_slot(needed_frames);
+    if (start_slot == 0xFFu)
+    {
+        interrupt_global_enable(primask);
+        return -1;
+    }
+
+    cy_stc_canfd_msg_t txMsg;
+    for (uint32_t f = 0u; f < needed_frames; f++)
+    {
+        uint32_t offset = f * 8u;
+        uint32_t remain = len - offset;
+        uint8_t dlc = (uint8_t)((remain > 8u) ? 8u : remain);
+
+        memset(&txMsg, 0, sizeof(txMsg));
+        txMsg.canFDFormat = false;
+        txMsg.idConfig.extended = false;
+        txMsg.idConfig.identifier = id;
+        txMsg.dataConfig.dataLengthCode = dlc;
+        memcpy((uint8_t *)txMsg.dataConfig.data, data + offset, dlc);
+
+        if (Cy_CANFD_UpdateAndTransmitMsgBuffer(CAN_PORT, (uint8_t)(start_slot + f), &txMsg) != CY_CANFD_SUCCESS)
+        {
+            interrupt_global_enable(primask);
+            return -1;
+        }
+    }
+
+    interrupt_global_enable(primask);
+    return 0;
+}
+
+uint32_t hal_can_read_stream(uint8_t *out_buf, uint32_t max_len)
+{
+    if (out_buf == NULL || max_len == 0u)
+    {
+        return 0u;
+    }
+
+    uint32 primask = interrupt_global_disable();
+    uint32 read_len = fifo_used(&can_rx_stream_fifo);
+    if (read_len > max_len)
+    {
+        read_len = max_len;
+    }
+    if (read_len > 0u)
+    {
+        fifo_read_buffer(&can_rx_stream_fifo, out_buf, &read_len, FIFO_READ_AND_CLEAN);
+    }
+    interrupt_global_enable(primask);
+
+    return read_len;
 }
 
 // ================================ CAN 接收数据 ================================
@@ -306,6 +371,7 @@ int32_t hal_can_receive(can_frame_t* frame)
 
 
     // ========================================================================
+#if !PROTOCOL_CAN_BINARY_EN
     if (frame->id == CAN_MSG_ID_MOTION_CMD && frame->dlc == CAN_BYTWIDTH) // 八字节且id相同
     {
         // printf("%s\r\n", can_frame.data); // debug
@@ -328,10 +394,9 @@ int32_t hal_can_receive(can_frame_t* frame)
             return 1;
         }
     }
+#endif
     return 0; // 数据无效
     // ========================================================================
-
-    return 1; // 有新数据
 }
 
 // ================================ CAN 接收运动控制命令(轮询模式) ================================
@@ -383,8 +448,11 @@ uint32_t hal_can_get_error(void)
 // ================================ CAN 清除缓冲区 ================================
 void hal_can_clear_rx_buffer(void)
 {
+    uint32 primask = interrupt_global_disable();
     can_rx_head = 0;
     can_rx_tail = 0;
+    fifo_clear(&can_rx_stream_fifo);
+    interrupt_global_enable(primask);
 }
 
 // ================================ CAN 驱动回调 (内部实现) ================================
@@ -409,19 +477,29 @@ void hal_can_clear_rx_buffer(void)
  */
 static void hal_canfd_rx_callback(bool bRxFifoMsg, uint8_t u8MsgBufOrRxFifoNum, cy_stc_canfd_msg_t* pstcCanFDmsg)
 {
+    (void)bRxFifoMsg;
+    (void)u8MsgBufOrRxFifoNum;
     if (pstcCanFDmsg == NULL)
         return;
 
+    uint32_t rx_id = pstcCanFDmsg->idConfig.identifier;
+    uint8_t rx_dlc = (uint8_t)pstcCanFDmsg->dataConfig.dataLengthCode;
+    if (rx_dlc > 8u)
+        rx_dlc = 8u;
+
+#if PROTOCOL_CAN_BINARY_EN
+    if (rx_id == CAN_MSG_ID_MOTION_CMD && rx_dlc > 0u)
+    {
+        if (fifo_write_buffer(&can_rx_stream_fifo, (void *)pstcCanFDmsg->dataConfig.data, rx_dlc) != FIFO_SUCCESS)
+        {
+            can_error_flag |= 0x01u;
+        }
+    }
+#else
     can_frame_t frame;
-    frame.id = pstcCanFDmsg->idConfig.identifier; // 11位id
-    frame.dlc = pstcCanFDmsg->dataConfig.dataLengthCode;
-    if (frame.dlc > 8) // 数据长度限制8字节
-        frame.dlc = 8;
-
+    frame.id = rx_id;
+    frame.dlc = rx_dlc;
     memcpy(frame.data, (uint8_t*)pstcCanFDmsg->dataConfig.data, frame.dlc);
-    // printf("[RX] Buffer=%u, ID=0x%03X, DLC=%u\n", u8MsgBufOrRxFifoNum, frame.id, frame.dlc);
-
-    // 数据位于frame.data中，长度为frame.dlc
 
     // 将收到的数据写入环形缓冲区（ISR 上下文）
     can_rx_buffer[can_rx_head] = frame;
@@ -433,15 +511,7 @@ static void hal_canfd_rx_callback(bool bRxFifoMsg, uint8_t u8MsgBufOrRxFifoNum, 
         can_error_flag |= 0x01;
         can_rx_tail = (can_rx_tail + 1) % CAN_RX_BUFFER_SIZE;
     }
-    // // can通信,将值赋给motion_state.target_x等
-    // uint8 ret = hal_can_receive_motion_cmd(); // 直接将can数据的运动数据赋值到motion_state中，实时刷新(具体实现见can接收中断回调函数)
-    // if (ret)
-    // {
-    //     if (DEBUG_FLAG)
-    //         printf("CAN Receive: %f ,%f\n", motion_state.target_x, motion_state.target_y);
-    //     g_sys_status.can_receive_last_tick = g_sys_status.tick;
-    //     motion_state.can_receive = 1;
-    // }
+#endif
 }
 
 uint32_t Check_CLK_HF2(void) // 测量HFCLK2频率的函数，单位Hz，can总线频率一般即为HFCLK2的频率
